@@ -1,3 +1,39 @@
+Composite Wing Lab - phần mềm phân tích kết cấu cánh composite (giảng dạy)
+=========================================================================
+
+Chạy chương trình:
+   python app.py            (hoặc bấm đúp run_gui.bat trên Windows)
+
+Yêu cầu: Python 3.10+ có tkinter. Giai đoạn G1 không cần thư viện ngoài.
+
+Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Explanation ở dưới.
+Đã làm (G1):
+- 1 Materials: tạo lớp từ sợi + keo, lớp vải dệt (woven 0/90), nhập tay, lõi foam,
+  lấy từ thư viện. Nút ⓘ cạnh mỗi kết quả hiện công thức và giá trị trung gian.
+- 2 Laminates: xếp lớp, hình vẽ chồng lớp, ma trận A, B, D.
+- Lưu/mở project (*.cwl), mở cánh mẫu (Open sample wing).
+Các mục 3-6 trên cây sẽ làm ở G2-G4 (xem docs/PRD.md).
+
+Biên dịch lại phần Fortran:
+   Windows:      build_fortran.bat
+   Linux/macOS:  ./build_fortran.sh            (tạo ply_calc, laminate_calc)
+   Tạo .exe cho Windows từ Linux:  ./build_fortran.sh windows
+
+Kiểm thử:
+   python -m unittest discover tests
+
+Cấu trúc mã nguồn:
+- app.py              - điểm khởi động
+- cwl/model.py        - dữ liệu project (lớp, tấm), lưu/mở file
+- cwl/solvers.py      - gọi các chương trình Fortran
+- cwl/mech.py         - đại số 3x3, Tsai-Hill, lớp vải dệt
+- cwl/explanations.py - nội dung khung Explanation
+- cwl/ui/             - giao diện (tkinter)
+- tools/make_icons.py - tạo icon cho cây mô hình (cần Pillow, chỉ dùng khi phát triển)
+
+Các chương trình cũ (vẫn chạy được): composite_app.py, gui_ply.py.
+
+
 Composite App - Tính thông số lớp và tấm composite
 ==================================================
 

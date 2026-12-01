@@ -1,0 +1,290 @@
+"""Main window: menu, model tree (left), content area + explanation (right), status bar."""
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox, simpledialog, ttk
+
+from .. import APP_NAME, APP_VERSION, model, solvers
+from . import theme
+from .explain import ExplanationPanel
+from .panels import panel_for
+from .start import StartWindow, add_recent
+from .tree import ModelTree
+
+FILETYPES = [("Composite Wing Lab project", "*" + model.FILE_EXTENSION), ("All files", "*.*")]
+NEW_PLY_NAMES = {"fiber_matrix": "UD ply", "woven": "Woven ply", "manual": "Ply", "core": "Foam core",
+                 "library": "Library ply"}
+
+
+class MainWindow:
+    def __init__(self, root):
+        self.root = root
+        theme.setup(root)
+        root.title(APP_NAME)
+        root.geometry("1280x800")
+        root.minsize(1000, 640)
+        root.configure(background=theme.BG)
+        self.project = model.Project()
+        self.panel = None
+        self.current_node = None
+
+        self._build_menu()
+        outer = ttk.PanedWindow(root, orient="horizontal")
+        outer.pack(fill="both", expand=True)
+        self.tree = ModelTree(outer, self._on_select, self._on_context, width=270)
+        outer.add(self.tree, weight=0)
+        right = ttk.PanedWindow(outer, orient="vertical")
+        outer.add(right, weight=1)
+        self.content = ttk.Frame(right)
+        right.add(self.content, weight=1)
+        self.explanation = ExplanationPanel(right, theme.mono_font(root))
+        right.add(self.explanation, weight=0)
+        self.status = ttk.Label(root, text="Ready", style="Status.TLabel", anchor="w")
+        self.status.pack(fill="x", side="bottom")
+
+        root.protocol("WM_DELETE_WINDOW", self.exit)
+        for seq, cmd in (("<Control-s>", self.save), ("<Control-o>", self.open), ("<Control-n>", self.new)):
+            root.bind(seq, lambda e, c=cmd: c())
+        self._set_project(self.project)
+
+    # ---------- menu ----------
+    def _build_menu(self):
+        bar = tk.Menu(self.root)
+        f = tk.Menu(bar, tearoff=0)
+        f.add_command(label="New project", accelerator="Ctrl+N", command=self.new)
+        f.add_command(label="Open project…", accelerator="Ctrl+O", command=self.open)
+        f.add_command(label="Open sample wing", command=self.open_sample)
+        f.add_separator()
+        f.add_command(label="Save", accelerator="Ctrl+S", command=self.save)
+        f.add_command(label="Save as…", command=self.save_as)
+        f.add_separator()
+        f.add_command(label="Exit", command=self.exit)
+        bar.add_cascade(label="File", menu=f)
+        h = tk.Menu(bar, tearoff=0)
+        h.add_command(label="About", command=lambda: messagebox.showinfo(
+            "About", f"{APP_NAME}\nVersion {APP_VERSION}\n\nTeaching software for composite wing structures:\n"
+                     "ply → laminate → wing section → equivalent beam → vibration and static response.",
+            parent=self.root))
+        bar.add_cascade(label="Help", menu=h)
+        self.root.configure(menu=bar)
+
+    # ---------- start ----------
+    def show_start(self):
+        self.root.update_idletasks()
+        win = StartWindow(self.root)
+        self.root.wait_window(win)
+        kind = win.choice[0]
+        if kind == "sample":
+            self.open_sample()
+        elif kind == "open":
+            self.open()
+        elif kind == "recent":
+            self._load(win.choice[1])
+
+    # ---------- project handling ----------
+    def _set_project(self, project, select="materials"):
+        self.project = project
+        self.current_node = None
+        self.tree.build(project)
+        self._update_title()
+        self.select(select)
+
+    def _update_title(self):
+        star = "*" if self.project.dirty else ""
+        self.root.title(f"{star}{self.project.name} — {APP_NAME}")
+
+    def mark_dirty(self):
+        self.project.dirty = True
+        self._update_title()
+
+    def _confirm_discard(self):
+        if not self.project.dirty:
+            return True
+        answer = messagebox.askyesnocancel("Unsaved changes", f"Save changes to '{self.project.name}'?",
+                                           parent=self.root)
+        if answer is None:
+            return False
+        if answer:
+            return self.save()
+        return True
+
+    def new(self):
+        if self._confirm_discard():
+            self._set_project(model.Project())
+            self.set_status("New project.")
+
+    def open_sample(self):
+        if not self._confirm_discard():
+            return
+        try:
+            prj = model.sample_project()
+        except (model.InputError, solvers.SolverError) as e:
+            messagebox.showerror("Sample wing", f"Cannot build the sample wing:\n{e}", parent=self.root)
+            return
+        self._set_project(prj)
+        self.set_status("Sample wing loaded (materials of the sample wing: AS4/3501-6, woven AS4, PVC foam).")
+
+    def open(self):
+        if not self._confirm_discard():
+            return
+        path = filedialog.askopenfilename(parent=self.root, filetypes=FILETYPES, title="Open project")
+        if path:
+            self._load(path)
+
+    def _load(self, path):
+        try:
+            prj = model.Project.load(path)
+        except (OSError, ValueError, KeyError) as e:
+            messagebox.showerror("Open project", f"Cannot open {Path(path).name}:\n{e}", parent=self.root)
+            return
+        add_recent(path)
+        self._set_project(prj)
+        self.set_status(f"Opened {path}")
+
+    def save(self):
+        if self.project.path is None:
+            return self.save_as()
+        return self._save_to(self.project.path)
+
+    def save_as(self):
+        path = filedialog.asksaveasfilename(parent=self.root, filetypes=FILETYPES,
+                                            defaultextension=model.FILE_EXTENSION,
+                                            initialfile=self.project.name + model.FILE_EXTENSION)
+        if not path:
+            return False
+        return self._save_to(path)
+
+    def _save_to(self, path):
+        try:
+            self.project.save(path)
+        except OSError as e:
+            messagebox.showerror("Save project", f"Cannot save:\n{e}", parent=self.root)
+            return False
+        add_recent(path)
+        self._update_title()
+        self.set_status(f"Saved {path}")
+        return True
+
+    def exit(self):
+        if self._confirm_discard():
+            self.root.destroy()
+
+    # ---------- tree and panels ----------
+    def select(self, node):
+        if self.tree.tree.exists(node):
+            self.tree.select(node, notify=False)
+        self._show(node)
+
+    def _on_select(self, node):
+        if node != self.current_node:
+            self._show(node)
+
+    def _show(self, node):
+        if self.panel is not None:
+            self.panel.destroy()
+        self.current_node = node
+        self.panel = panel_for(node, self.content, self)
+        self.panel.pack(fill="both", expand=True)
+        self.panel.on_shown()
+
+    def refresh_tree(self):
+        self.tree.build(self.project)
+
+    def refresh_tree_item(self, node):
+        """Update the warning mark of one ply/laminate item without rebuilding the tree."""
+        t = self.tree.tree
+        if not t.exists(node):
+            return
+        obj = self.project.ply(node[4:]) if node.startswith("ply:") else self.project.laminate(node[4:])
+        if obj is None:
+            return
+        ok = obj.status() == "ok"
+        t.item(node, text="  " + obj.name + ("" if ok else "  ⚠"), tags=() if ok else ("warn",))
+
+    def rename_tree_item(self, node, _name):
+        self.refresh_tree_item(node)
+
+    def set_status(self, text):
+        self.status.configure(text=text)
+
+    def new_ply(self, kind):
+        ply = model.Ply(NEW_PLY_NAMES[kind], kind)
+        if kind == "woven":
+            base = next((p for p in self.project.plies if p.kind == "fiber_matrix"), None)
+            if base is not None:
+                ply.inputs.update(base=base.id, rho_f=base.inputs.get("rho_f", ""), vf=base.inputs.get("vf", ""))
+        self.project.add_ply(ply)
+        self.mark_dirty()
+        self.refresh_tree()
+        self.select(f"ply:{ply.id}")
+
+    def new_laminate(self):
+        lam = self.project.add_laminate(model.Laminate("Laminate"))
+        self.mark_dirty()
+        self.refresh_tree()
+        self.select(f"lam:{lam.id}")
+
+    def _on_context(self, node, x, y):
+        menu = tk.Menu(self.root, tearoff=0)
+        if node == "materials":
+            sub = tk.Menu(menu, tearoff=0)
+            for kind, label in (("fiber_matrix", "Fiber & matrix"), ("woven", "Woven"), ("manual", "Manual"),
+                                ("core", "Core (foam)"), ("library", "From library")):
+                sub.add_command(label=label, command=lambda k=kind: self.new_ply(k))
+            menu.add_cascade(label="New ply", menu=sub)
+        elif node == "laminates":
+            menu.add_command(label="New laminate", command=self.new_laminate)
+        elif node.startswith("ply:") or node.startswith("lam:"):
+            menu.add_command(label="Rename…", command=lambda: self._rename(node))
+            if node.startswith("ply:"):
+                menu.add_command(label="Duplicate", command=lambda: self._duplicate_ply(node[4:]))
+            menu.add_separator()
+            menu.add_command(label="Delete", command=lambda: self._delete(node))
+        else:
+            return
+        menu.tk_popup(x, y)
+
+    def _rename(self, node):
+        obj = self.project.ply(node[4:]) if node.startswith("ply:") else self.project.laminate(node[4:])
+        name = simpledialog.askstring("Rename", "New name:", initialvalue=obj.name, parent=self.root)
+        if name and name.strip():
+            obj.name = name.strip()
+            self.mark_dirty()
+            self.refresh_tree()
+            self._show(node)
+
+    def _duplicate_ply(self, ply_id):
+        src = self.project.ply(ply_id)
+        copy = model.Ply.from_dict(src.to_dict())
+        copy.id = model._new_id("ply")
+        copy.name = src.name + " copy"
+        self.project.add_ply(copy)
+        self.mark_dirty()
+        self.refresh_tree()
+        self.select(f"ply:{copy.id}")
+
+    def _delete(self, node):
+        if node.startswith("ply:"):
+            ply = self.project.ply(node[4:])
+            woven, lams = self.project.users_of_ply(ply.id)
+            users = [p.name for p in woven] + [l.name for l in lams]
+            msg = f"Delete ply '{ply.name}'?"
+            if users:
+                msg += "\n\nIt is used by: " + ", ".join(users) + "\nThose will need to be updated."
+            if messagebox.askyesno("Delete ply", msg, parent=self.root):
+                self.project.delete_ply(ply.id)
+                self.refresh_tree()
+                self.select("materials")
+        else:
+            lam = self.project.laminate(node[4:])
+            if messagebox.askyesno("Delete laminate", f"Delete laminate '{lam.name}'?", parent=self.root):
+                self.project.delete_laminate(lam.id)
+                self.refresh_tree()
+                self.select("laminates")
+        self._update_title()
+
+
+def run():
+    root = tk.Tk()
+    app = MainWindow(root)
+    root.after(100, app.show_start)
+    root.mainloop()

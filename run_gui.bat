@@ -1,13 +1,13 @@
 @echo off
-REM Composite Ply Properties Calculator GUI
-REM Chạy chương trình Python GUI
+REM Composite Wing Lab
+REM Chay chuong trinh Composite Wing Lab
 
 cd /d "%~dp0"
-python gui_ply.py
+python app.py
 
 if errorlevel 1 (
-    echo Error: Could not run gui_ply.py
+    echo Error: Could not run app.py
     echo Make sure Python is installed and in PATH
-    echo Or run: python gui_ply.py
+    echo Or run: python app.py
     pause
 )
