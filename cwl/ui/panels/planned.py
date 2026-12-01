@@ -4,10 +4,6 @@ from tkinter import ttk
 from .base import Panel
 
 PLANNED = {
-    "sf": ("6  Solution › Static Analysis › Safety Factor", "G4",
-           ["Tsai-Hill safety factor of every component along the span, buckling safety factor"]),
-    "plydetail": ("6  Solution › Safety Factor › Ply Detail", "G4",
-                  ["Stresses, Tsai-Hill index and safety factor of every ply at a chosen section"]),
 }
 
 

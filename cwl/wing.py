@@ -346,13 +346,19 @@ def ud_ply():
     return p, (p["E1c"] * 1e9, p["E2c"] * 1e9, p["G12c"] * 1e9, p["nju12_c"], p["rho_c"], t)
 
 
-def section_input(wing, ys=None, zones=SAMPLE_ZONES):
-    """Text input for section_calc."""
-    _, ud = ud_ply()
+CORE_STRENGTHS = (1.5e6, 1.5e6, 1.5e6, 1.5e6, 0.93e6)   # XT XC YT YC S of the PVC foam (Pa), PVC_Foam.m
+
+
+def section_input(wing, ys=None, zones=SAMPLE_ZONES, mode=0, extra=None):
+    """Text input for section_calc. extra: per-station load data for mode >= 1."""
+    p, ud = ud_ply()
     up, lo = airfoil_points(wing.airfoil)
     ys = wing.stations() if ys is None else ys
-    lines = [f"{len(ys)} {len(zones)}", " ".join(repr(v) for v in ud),
-             f"{CORE['E']!r} {CORE['G']!r} {CORE['nu']!r} {CORE['rho']!r}", f"{wing.fs!r} {wing.rs!r}",
+    ud_str = [p[k] * 1e6 for k in ("sLc_tens", "sLc_compr", "sTc_tens", "sTc_compr", "sLTc")]
+    lines = [f"{len(ys)} {len(zones)} {mode}", " ".join(repr(v) for v in ud),
+             f"{CORE['E']!r} {CORE['G']!r} {CORE['nu']!r} {CORE['rho']!r}",
+             " ".join(repr(v) for v in ud_str), " ".join(repr(v) for v in CORE_STRENGTHS),
+             f"{wing.fs!r} {wing.rs!r}",
              str(len(up))] + [f"{x!r} {z!r}" for x, z in up] + [str(len(lo))] + [f"{x!r} {z!r}" for x, z in lo]
     for z in zones:
         lines.append(f"{1 if z['reinf'] else 0} {z['d_reinf'][0]!r} {z['d_reinf'][1]!r} "
@@ -362,9 +368,12 @@ def section_input(wing, ys=None, zones=SAMPLE_ZONES):
             lines.append(f"{len(layers)} {z[comp]['core']!r}")
             lines.append(" ".join(str(code) for code, _ in layers))
             lines.append(" ".join(repr(a) for _, a in layers))
-    for y in ys:
+    for i, y in enumerate(ys):
         c = wing.chord(y)
-        lines.append(f"{y!r} {c!r} {wing.x_le(y)!r} {wing.rib_spacing(abs(y)) / c!r} {zone_of(abs(y)) + 1}")
+        line = f"{y!r} {c!r} {wing.x_le(y)!r} {wing.rib_spacing(abs(y)) / c!r} {zone_of(abs(y)) + 1}"
+        if extra is not None:
+            line += " " + " ".join(repr(float(v)) for v in extra[i])
+        lines.append(line)
     return "\n".join(lines) + "\n"
 
 

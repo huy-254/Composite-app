@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import beam, mech, solvers, wing
+from . import beam, mech, solvers, strength, wing
 from .expr import eval_expr, EXPR_ERRORS
 
 FILE_VERSION = 1
@@ -366,8 +366,15 @@ class Project:
         res = {"_sig": self.static_signature()}
         for th in self.theories():
             res[th] = beam.static_analysis(rows, w, th, loads)
+        res["strength"] = strength.strength_analysis(rows, w, loads)
         self.static = res
         return res
+
+    def ply_detail(self, index):
+        """Ply-by-ply stresses at station `index` (static results must be up to date)."""
+        rows = self._current_section()
+        w = self.wing()
+        return strength.ply_detail(rows, w, beam.evaluate_loads(self.loads, w.span), index)
 
     def run_section_analysis(self):
         w = self.wing()

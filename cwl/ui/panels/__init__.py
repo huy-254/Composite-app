@@ -6,12 +6,13 @@ from .geometry import AirfoilPanel, GeometryPanel, RibsPanel
 from .planned import PlannedPanel
 from .solution import (BeamPanel, DeformationPanel, FrequenciesPanel, LoadsPanel, ModeShapesPanel,
                        SolutionPanel, StaticPanel)
+from .safety import PlyDetailPanel, SafetyFactorPanel
 from .structure import SectionPanel, StructurePanel, ViewerPanel
 
 SIMPLE = {"geometry": GeometryPanel, "airfoil": AirfoilPanel, "ribs": RibsPanel, "structure": StructurePanel,
           "section": SectionPanel, "viewer": ViewerPanel, "beam": BeamPanel, "solution": SolutionPanel,
           "loads": LoadsPanel, "freq": FrequenciesPanel, "modes": ModeShapesPanel, "static": StaticPanel,
-          "total": DeformationPanel}
+          "total": DeformationPanel, "sf": SafetyFactorPanel, "plydetail": PlyDetailPanel}
 
 
 def panel_for(node, parent, app):

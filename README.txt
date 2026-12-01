@@ -27,7 +27,13 @@ Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Expla
   hoạt hình 3D), Static Analysis (độ võng, góc xoắn, nội lực; Total và
   Directional Deformation dạng màu 3D).
   Bộ giải trị riêng viết bằng Fortran (lặp không gian con), không cần LAPACK.
-Mục Safety Factor / Ply Detail sẽ làm ở G4 (xem docs/PRD.md).
+Đã làm (G4):
+- Safety Factor: hệ số an toàn Tsai-Hill (SF = 1/f) của vỏ, dầm, mũ dầm, mũ phụ,
+  gân theo sải; điểm nguy hiểm nhất; hệ số an toàn mất ổn định của vỏ và gân;
+  ứng suất von Mises; bảng tổng hợp.
+- Ply Detail: ứng suất σ1, σ2, τ12 và chỉ số Tsai-Hill của từng lớp tại mặt cắt
+  bất kỳ (bấm vào biểu đồ Safety Factor để mở).
+  Tính theo phần ứng suất của cross_section_analysis_CW.m (kể cả hiệu chỉnh do vót).
 
 Biên dịch lại phần Fortran:
    Windows:      build_fortran.bat
