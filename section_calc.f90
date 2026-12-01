@@ -2,9 +2,11 @@ program section_calc
     !! Cross-section properties along the span (see section.f90).
     !!
     !! Input (stdin, list-directed, SI units, lengths of layers/widths in m):
-    !!   n_stations n_zones
+    !!   n_stations n_zones mode             (mode 0: properties, 1: + stresses, 2: + ply detail)
     !!   E1 E2 G12 nu12 rho t                    (UD ply)
     !!   E G nu rho                              (core)
+    !!   XT XC YT YC S                           (UD strengths, Pa)
+    !!   XT XC YT YC S                           (core strengths, Pa)
     !!   x_spar_1 x_spar_2                       (fractions of chord)
     !!   n_up, then n_up lines "x z"             (upper surface, fractions of chord, x ascending)
     !!   n_lo, then n_lo lines "x z"             (lower surface)
@@ -16,19 +18,25 @@ program section_calc
     !!       n_layers material codes (1 = UD, 2 = core)
     !!       n_layers angles (deg)
     !!   n_stations lines: y chord x_LE rib_spacing(fraction of chord) zone
+    !!       mode >= 1: followed on the same line by M_b F_shear M_t F_net has_next c_next x_LE_next
+    !!                  spar_1_up_next spar_1_low_next spar_2_up_next spar_2_low_next dy
     !!
-    !! Output: one line per station: y chord x_LE followed by the NOUT values of section_props.
+    !! Output: one line per station: y chord x_LE followed by the NOUT values of section_props,
+    !! and for mode >= 1 the NSOUT stress values. Mode 2 also prints the ply-by-ply detail.
     use section_module
     implicit none
-    integer :: ns, nz, nup, nlo, i, c, z, zone
+    integer :: ns, nz, nup, nlo, i, c, z, zone, mode
     real(8) :: ud(6), core(4), x_spar_1, x_spar_2, y, chord, x_le, rib_sp, out(NOUT)
+    real(8) :: ud_str(5), core_str(5), ldat(13), lin(12), sout(NSOUT)
     real(8), allocatable :: xup(:), zup(:), xlo(:), zlo(:)
     integer, allocatable :: nlay(:,:), code(:,:,:), reinf(:)
     real(8), allocatable :: ang(:,:,:), coret(:,:), d_reinf(:,:), d_side(:,:)
 
-    read(*,*) ns, nz
+    read(*,*) ns, nz, mode
     read(*,*) ud
     read(*,*) core
+    read(*,*) ud_str
+    read(*,*) core_str
     read(*,*) x_spar_1, x_spar_2
     read(*,*) nup
     allocate(xup(nup), zup(nup))
@@ -57,10 +65,22 @@ program section_calc
         end do
     end do
     do i = 1, ns
-        read(*,*) y, chord, x_le, rib_sp, zone
+        ldat = 0.0d0
+        if (mode >= 1) then
+            read(*,*) y, chord, x_le, rib_sp, zone, lin
+            ldat(1:11) = lin(1:11)
+            ldat(12) = x_le
+            ldat(13) = lin(12)
+        else
+            read(*,*) y, chord, x_le, rib_sp, zone
+        end if
         call section_props(nup, xup, zup, nlo, xlo, zlo, x_spar_1, x_spar_2, ud, core, &
                            nlay(:, zone), code(:, :, zone), ang(:, :, zone), coret(:, zone), reinf(zone), &
-                           d_reinf(:, zone), d_side(:, zone), chord, rib_sp, out)
-        write(*,'(3ES17.9,40ES17.9)') y, chord, x_le, out
+                           d_reinf(:, zone), d_side(:, zone), chord, rib_sp, out, mode, ldat, ud_str, core_str, sout)
+        if (mode >= 1) then
+            write(*,'(3ES17.9,40ES17.9,55ES17.9)') y, chord, x_le, out, sout
+        else
+            write(*,'(3ES17.9,40ES17.9)') y, chord, x_le, out
+        end if
     end do
 end program section_calc

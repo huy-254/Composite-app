@@ -9,12 +9,14 @@ module section_module
     use laminate_module
     implicit none
     private
-    public :: NCOMP, MAXL, NOUT, section_props
+    public :: NCOMP, MAXL, NOUT, NSOUT, NCHECK, section_props
 
     integer, parameter :: NCOMP = 11      ! skin, skin_reinf, spar_1, spar_2, cap_1_u, cap_1_l,
                                           ! cap_2_u, cap_2_l, side_cap_1, side_cap_2, rib
     integer, parameter :: MAXL = 400      ! max layers per component
     integer, parameter :: NOUT = 40       ! number of output values per station
+    integer, parameter :: NCHECK = 18     ! Tsai-Hill checks (component, upper/lower or front/rear)
+    integer, parameter :: NSOUT = 2 * NCHECK + 19   ! stress output values per station
 
     integer, parameter :: SKIN = 1, REINF = 2, SPAR1 = 3, SPAR2 = 4, CAP1U = 5, CAP1L = 6, &
                           CAP2U = 7, CAP2L = 8, SIDE1 = 9, SIDE2 = 10, RIB = 11
@@ -101,18 +103,90 @@ contains
     end subroutine layer_arrays
 
 
-    subroutine membrane(nl, E1, E2, G12, nu, th, t, Ex, Ey, G)
+    subroutine membrane(nl, E1, E2, G12, nu, th, t, Ex, Ey, G, S)
         !! Effective in-plane moduli of a laminate: Q = A/t, S = inv(Q)
         integer, intent(in) :: nl
         real(8), intent(in) :: E1(nl), E2(nl), G12(nl), nu(nl), th(nl), t(nl)
-        real(8), intent(out) :: Ex, Ey, G
-        real(8) :: A(3,3), B(3,3), D(3,3), S(3,3)
+        real(8), intent(out) :: Ex, Ey, G, S(3,3)
+        real(8) :: A(3,3), B(3,3), D(3,3)
         call laminate(E1, E2, th, t, G12, nu, 0.0d0, A, B, D)
         call inverse3(A / sum(t), S)
         Ex = 1.0d0 / S(1,1)
         Ey = 1.0d0 / S(2,2)
         G = 1.0d0 / S(3,3)
     end subroutine membrane
+
+
+    subroutine tsai_hill_layers(nl, code, E1, E2, G12, nu, th, ud_str, core_str, strain, f, sig)
+        !! Tsai-Hill index of each layer for a laminate strain (eps_x, eps_y, gamma_xy) - THstrength.m
+        integer, intent(in) :: nl, code(:)
+        real(8), intent(in) :: E1(nl), E2(nl), G12(nl), nu(nl), th(nl), ud_str(5), core_str(5), strain(3)
+        real(8), intent(out) :: f(nl), sig(3, nl)
+        real(8) :: Sc(3,3), Qs(3,3), T(3,3), e(3), st(5), X, Y, cs, sn, r
+        integer :: i
+        do i = 1, nl
+            Sc = reshape([1/E1(i), -nu(i)/E1(i), 0.0d0, -nu(i)/E1(i), 1/E2(i), 0.0d0, 0.0d0, 0.0d0, 1/G12(i)], [3, 3])
+            call inverse3(Sc, Qs)
+            r = th(i) * atan(1.0d0) * 4 / 180
+            cs = cos(r)
+            sn = sin(r)
+            T = reshape([cs**2, sn**2, -cs*sn, sn**2, cs**2, cs*sn, 2*cs*sn, -2*cs*sn, cs**2 - sn**2], [3, 3])
+            e = strain
+            e(3) = e(3) / 2
+            e = matmul(T, e)
+            e(3) = e(3) * 2
+            sig(:, i) = matmul(Qs, e)
+            if (code(i) == 1) then
+                st = ud_str
+            else
+                st = core_str
+            end if
+            ! st = (X tension, X compression, Y tension, Y compression, S)
+            if (sig(1, i) > 0) then
+                X = st(1)
+            else
+                X = st(2)
+            end if
+            if (sig(2, i) > 0) then
+                Y = st(3)
+            else
+                Y = st(4)
+            end if
+            f(i) = sqrt((sig(1, i) / X)**2 - sig(1, i) * sig(2, i) / X**2 + (sig(2, i) / Y)**2 + (sig(3, i) / st(5))**2)
+        end do
+    end subroutine tsai_hill_layers
+
+
+    subroutine plate_D(nl, E1, E2, G12, nu, th, t, D)
+        !! D matrix (h0 = 0), layers in the order of laminate.m (layer 1 on top)
+        integer, intent(in) :: nl
+        real(8), intent(in) :: E1(nl), E2(nl), G12(nl), nu(nl), th(nl), t(nl)
+        real(8), intent(out) :: D(3,3)
+        real(8) :: A(3,3), B(3,3)
+        call laminate(E1(nl:1:-1), E2(nl:1:-1), th(nl:1:-1), t(nl:1:-1), G12(nl:1:-1), nu(nl:1:-1), 0.0d0, A, B, D)
+    end subroutine plate_D
+
+
+    function buckling_ratio(D, a, b, N, mmax) result(r)
+        !! smallest N_cr/N over m = 1..mmax half-waves (n = 1), simply supported plate a x b
+        real(8), intent(in) :: D(3,3), a, b, N
+        integer, intent(in) :: mmax
+        real(8) :: r, R0, Ncr, pi
+        integer :: m
+        pi = atan(1.0d0) * 4
+        R0 = a / b
+        r = 1.0d6
+        do m = 1, mmax
+            Ncr = (pi**2 / m**2 / a**2) * (D(1,1) * m**4 + 2 * (D(1,2) + 2 * D(3,3)) * (m * R0)**2 + D(2,2) * R0**4)
+            if (Ncr / N < r) r = Ncr / N
+        end do
+    end function buckling_ratio
+
+
+    real(8) function von_mises(s1, s2, t)
+        real(8), intent(in) :: s1, s2, t
+        von_mises = sqrt(s1**2 + s2**2 - s1 * s2 + 3 * t**2)
+    end function von_mises
 
 
     function cap_EI(nl, E1, E2, G12, nu, th, t, h0, width) result(EI)
@@ -131,7 +205,7 @@ contains
 
     subroutine section_props(nup, xup, zup, nlo, xlo, zlo, x_spar_1, x_spar_2, ud, core, &
                              nlay, code, ang, coret, has_reinf, d_reinf_abs, d_side_abs, &
-                             scale, rib_spacing, out)
+                             scale, rib_spacing, out, mode, ldat, ud_str, core_str, sout)
         !! Properties of one cross-section.
         !! xup/zup, xlo/zlo: airfoil upper/lower surface (fractions of chord, x ascending)
         !! ud = (E1, E2, G12, nu12, rho, t) of the UD ply; core = (E, G, nu, rho)
@@ -143,6 +217,19 @@ contains
         real(8), intent(in) :: ud(6), core(4), ang(MAXL, NCOMP), coret(NCOMP)
         real(8), intent(in) :: d_reinf_abs(2), d_side_abs(2), scale, rib_spacing
         real(8), intent(out) :: out(NOUT)
+        !! mode 0: properties only; 1: also stresses (sout); 2: also print the ply-by-ply detail
+        !! ldat = (M_b, F_shear, M_t, F_dist - n*g*m, has_next, c_next, x_LE_next, spar_1_up_next,
+        !!         spar_1_low_next, spar_2_up_next, spar_2_low_next, x_LE, dy)
+        integer, intent(in) :: mode
+        real(8), intent(in) :: ldat(13), ud_str(5), core_str(5)
+        real(8), intent(out) :: sout(NSOUT)
+        real(8) :: Slam(3, 3, NCOMP), kappa, sig_u_skin, sig_l_skin, sig_u_sr, sig_l_sr
+        real(8) :: sig_u_s1, sig_l_s1, sig_u_s2, sig_l_s2, sig_c1u, sig_c1l, sig_c2u, sig_c2l
+        real(8) :: sig_us1, sig_ls1, sig_us2, sig_ls2, dzu1, dzl1, dzu2, dzl2, dx1, dx2, dF, dMt, Fs, Mt, cn
+        real(8) :: qq(3), tau_skin, tau_c1u, tau_c1l, tau_c2u, tau_c2l, tau_sr, tau_side1, tau_side2
+        real(8) :: tau_s1, tau_s2, a_rib, S_rib, compr, rib_tau, strain(3), fl(MAXL), sg(3, MAXL), Dm(3,3)
+        real(8) :: N_c, Mb, Fnet, Ez_s1, Ez_s2, Ez_rib, chk(3, NCHECK), q4(4), Qb4(4)
+        integer :: chkc(NCHECK), ii, nl2
 
         real(8) :: E1(MAXL, NCOMP), E2(MAXL, NCOMP), G12(MAXL, NCOMP), nu(MAXL, NCOMP)
         real(8) :: th(MAXL, NCOMP), tl(MAXL, NCOMP), rho(MAXL, NCOMP)
@@ -184,7 +271,7 @@ contains
             rho_t(c) = sum(rho(1:nl, c) * tl(1:nl, c))
             rho_avg(c) = rho_t(c) / tc(c)
             call membrane(nl, E1(1:nl, c), E2(1:nl, c), G12(1:nl, c), nu(1:nl, c), th(1:nl, c), &
-                          tl(1:nl, c), Ex(c), Ey(c), Gc(c))
+                          tl(1:nl, c), Ex(c), Ey(c), Gc(c), Slam(:, :, c))
         end do
         t_skin = tc(SKIN) / scale
         t_skin_reinf = tc(REINF) / scale
@@ -573,6 +660,178 @@ contains
                + rho_avg(RIB) * t_rib * (h_spar_1 + h_spar_2) / 2 * (x_spar_2 - x_spar_1) &
                  * ((h_spar_1 + h_spar_2)**2 / 48 + (z_rib - z_E)**2) * n_rib * scale**5
         if (has_reinf == 1) rhoI = rhoI + I_skin_reinf * rho_avg(REINF) * scale**4
+
+
+        ! =====================================================================================
+        ! Stresses and failure (mode >= 1) - "Mean stress" ... "von Mises" parts of
+        ! cross_section_analysis_CW.m, with the real loads of this station
+        ! =====================================================================================
+        sout = 0.0d0
+        if (mode >= 1) then
+            Mb = ldat(1); Fs = ldat(2); Mt = ldat(3); Fnet = ldat(4)
+            kappa = -Mb / EI
+            sig_u_skin = kappa * Ex(SKIN) * maxval(up - z_E) * scale
+            sig_l_skin = kappa * Ex(SKIN) * minval(lp - z_E) * scale
+            sig_u_sr = 0; sig_l_sr = 0
+            if (has_reinf == 1) then
+                sig_u_sr = kappa * Ex(REINF) * max(z_airfoil_u_1 - z_E, z_airfoil_u_2 - z_E) * scale
+                sig_l_sr = kappa * Ex(REINF) * min(z_airfoil_l_1 - z_E, z_airfoil_l_2 - z_E) * scale
+            end if
+            sig_u_s1 = kappa * Ex(SPAR1) * (spar_1_up - z_E) * scale
+            sig_l_s1 = kappa * Ex(SPAR1) * (spar_1_low - z_E) * scale
+            sig_u_s2 = kappa * Ex(SPAR2) * (spar_2_up - z_E) * scale
+            sig_l_s2 = kappa * Ex(SPAR2) * (spar_2_low - z_E) * scale
+            sig_c1u = kappa * Ex(CAP1U) * (z_airfoil_u_1 - z_E - t_s_e / cos(slope_u_1)) * scale
+            sig_c1l = kappa * Ex(CAP1L) * (z_airfoil_l_1 - z_E + t_s_e / cos(slope_l_1)) * scale
+            sig_c2u = kappa * Ex(CAP2U) * (z_airfoil_u_2 - z_E - t_s_e / cos(slope_u_2)) * scale
+            sig_c2l = kappa * Ex(CAP2L) * (z_airfoil_l_2 - z_E + t_s_e / cos(slope_l_2)) * scale
+            sig_us1 = kappa * Ex(SIDE1) * (spar_1_up - z_E) * scale
+            sig_ls1 = kappa * Ex(SIDE1) * (spar_1_low - z_E) * scale
+            sig_us2 = kappa * Ex(SIDE2) * (spar_2_up - z_E) * scale
+            sig_ls2 = kappa * Ex(SIDE2) * (spar_2_low - z_E) * scale
+
+            ! additional load due to taper (Megson 23.6)
+            dF = 0; dMt = 0
+            if (ldat(5) > 0.5d0) then
+                cn = ldat(6)
+                dzu1 = (-ldat(8) * cn + spar_1_up * scale) / ldat(13)
+                dzl1 = (-ldat(9) * cn + spar_1_low * scale) / ldat(13)
+                dzu2 = (-ldat(10) * cn + spar_2_up * scale) / ldat(13)
+                dzl2 = (-ldat(11) * cn + spar_2_low * scale) / ldat(13)
+                dx1 = (-ldat(7) + x_spar_1 * cn + ldat(12) - x_spar_1 * scale) / ldat(13)
+                dx2 = (-ldat(7) + x_spar_2 * cn + ldat(12) - x_spar_2 * scale) / ldat(13)
+                dF = (-(sig_c1u * d_cap_1 * t_cap_1_u + sig_us1 * d_side_cap_1 * t_side_cap_1) * dzu1 &
+                      - (sig_c1l * d_cap_1 * t_cap_1_l + sig_ls1 * d_side_cap_1 * t_side_cap_1) * dzl1 &
+                      - (sig_c2u * d_cap_2 * t_cap_2_u + sig_us2 * d_side_cap_2 * t_side_cap_2) * dzu2 &
+                      - (sig_c2l * d_cap_2 * t_cap_2_l + sig_ls2 * d_side_cap_2 * t_side_cap_2) * dzl2) * scale**2
+                dMt = (-(sig_c1u * d_cap_1 * t_cap_1_u + sig_us1 * d_side_cap_1 * t_side_cap_1) * dx1 * (spar_1_up - z_E) &
+                       - (sig_c1l * d_cap_1 * t_cap_1_l + sig_ls1 * d_side_cap_1 * t_side_cap_1) * dx1 * (spar_1_low - z_E) &
+                       - (sig_c2u * d_cap_2 * t_cap_2_u + sig_us2 * d_side_cap_2 * t_side_cap_2) * dx2 * (spar_2_up - z_E) &
+                       - (sig_c2l * d_cap_2 * t_cap_2_l + sig_ls2 * d_side_cap_2 * t_side_cap_2) * dx2 * (spar_2_low - z_E)) &
+                      * scale**3
+                if (has_reinf == 1) then
+                    dF = dF - (sig_u_sr * t_skin_reinf * d_reinf_1 * dzu1 + sig_l_sr * t_skin_reinf * d_reinf_1 * dzl1 &
+                             + sig_u_sr * t_skin_reinf * d_reinf_2 * dzu2 + sig_l_sr * t_skin_reinf * d_reinf_2 * dzl2) * scale**2
+                    dMt = dMt - (sig_u_sr * t_skin_reinf * d_reinf_1 * dx1 * (spar_1_up - z_E) &
+                               + sig_l_sr * t_skin_reinf * d_reinf_1 * dx1 * (spar_1_low - z_E) &
+                               + sig_u_sr * t_skin_reinf * d_reinf_2 * dx2 * (spar_2_up - z_E) &
+                               + sig_l_sr * t_skin_reinf * d_reinf_2 * dx2 * (spar_2_low - z_E)) * scale**3
+                end if
+            end if
+            Fs = Fs + dF
+            if (Fs == 0) Fs = 0.01d0
+            Mt = Mt - dMt
+            if (Mt == 0) Mt = 0.1d0
+
+            ! closed-cell shear flows (shear_flow.m) with the real shear force and torque
+            Qb4 = [-q_b1 * Fs * delta_1_2, q_b1 * Fs * delta_1_2 - q_b2 * Fs * delta_2_3, q_b2 * Fs * delta_2_3, &
+                   -q_b2 * Fs * h_spar_2 * scale * (x_spar_2 - x_E) * scale - q_b1 * Fs * h_spar_1 * scale &
+                   * (x_spar_1 - x_E) * scale + Mt]
+            call solve(4, M4, Qb4, q4)
+            qq = q4(1:3) / (t_skin * scale)
+            ii = maxloc(abs(qq), dim=1)
+            tau_skin = qq(ii)
+            tau_c1u = tau_skin * t_skin / t_cap_1_u
+            tau_c1l = tau_skin * t_skin / t_cap_1_l
+            tau_c2u = tau_skin * t_skin / t_cap_2_u
+            tau_c2l = tau_skin * t_skin / t_cap_2_l
+            tau_sr = 0
+            if (has_reinf == 1) tau_sr = tau_skin * t_skin / t_skin_reinf
+            tau_side1 = tau_skin * t_skin / t_side_cap_1
+            tau_side2 = tau_skin * t_skin / t_side_cap_2
+            tau_s1 = (q_b1 * Fs + q4(1) - q4(2)) / (t_spar_1 * scale)
+            tau_s2 = (q_b2 * Fs + q4(2) - q4(3)) / (t_spar_2 * scale)
+
+            ! rib and spar compression, rib shear
+            Ez_s1 = Ey(SPAR1); Ez_s2 = Ey(SPAR2); Ez_rib = Ey(RIB)
+            a_rib = rib_spacing * scale
+            S_rib = (x_spar_2 - x_spar_1) * t_rib * scale**2
+            if (ldat(5) > 0.5d0) then
+                compr = Fnet / (S_rib * Ez_rib * n_rib + t_spar_1 * scale * Ez_s1 + t_spar_2 * scale * Ez_s2)
+            else
+                compr = 0
+            end if
+            rib_tau = a_rib * Fnet / 2 / (min(h_spar_1, h_spar_2) * t_rib * scale**2)
+
+            ! Tsai-Hill of every check: (component, sigma_x, sigma_y, tau)
+            chkc = [SKIN, SKIN, REINF, REINF, SPAR1, SPAR1, SPAR2, SPAR2, CAP1U, CAP1L, CAP2U, CAP2L, RIB, RIB, &
+                    SIDE1, SIDE1, SIDE2, SIDE2]
+            chk(:, 1) = [sig_u_skin, 0.0d0, tau_skin]
+            chk(:, 2) = [sig_l_skin, 0.0d0, tau_skin]
+            chk(:, 3) = [sig_u_sr, 0.0d0, tau_sr]
+            chk(:, 4) = [sig_l_sr, 0.0d0, tau_sr]
+            chk(:, 5) = [sig_u_s1, -compr * Ez_s1, tau_s1]
+            chk(:, 6) = [sig_l_s1, -compr * Ez_s1, tau_s1]
+            chk(:, 7) = [sig_u_s2, -compr * Ez_s2, tau_s2]
+            chk(:, 8) = [sig_l_s2, -compr * Ez_s2, tau_s2]
+            chk(:, 9) = [sig_c1u, 0.0d0, tau_c1u]
+            chk(:, 10) = [sig_c1l, 0.0d0, tau_c1l]
+            chk(:, 11) = [sig_c2u, 0.0d0, tau_c2u]
+            chk(:, 12) = [sig_c2l, 0.0d0, tau_c2l]
+            chk(:, 13) = [0.0d0, -compr * Ez_rib, rib_tau]
+            chk(:, 14) = [0.0d0, -compr * Ez_rib, rib_tau]
+            chk(:, 15) = [sig_us1, 0.0d0, tau_side1]
+            chk(:, 16) = [sig_ls1, 0.0d0, tau_side1]
+            chk(:, 17) = [sig_us2, 0.0d0, tau_side2]
+            chk(:, 18) = [sig_ls2, 0.0d0, tau_side2]
+            do ii = 1, NCHECK
+                c = chkc(ii)
+                if ((ii == 3 .or. ii == 4) .and. has_reinf /= 1) then
+                    if (mode == 2) write(*,'(2I6)') ii, 0
+                    cycle
+                end if
+                nl2 = nlay(c)
+                strain = matmul(Slam(:, :, c), chk(:, ii))
+                call tsai_hill_layers(nl2, code(:, c), E1(1:nl2, c), E2(1:nl2, c), G12(1:nl2, c), nu(1:nl2, c), &
+                                      th(1:nl2, c), ud_str, core_str, strain, fl(1:nl2), sg(:, 1:nl2))
+                sout(2 * ii - 1) = maxval(fl(1:nl2))
+                sout(2 * ii) = maxloc(fl(1:nl2), dim=1)
+                if (mode == 2) then
+                    write(*,'(2I6)') ii, nl2
+                    do j = 1, nl2
+                        write(*,'(I3,5ES17.8)') code(j, c), th(j, c), sg(:, j), fl(j)
+                    end do
+                    write(*,'(6ES17.8)') chk(:, ii), strain
+                end if
+            end do
+
+            ! buckling of the skin panel between ribs and of the rib web (Gibson eq. 7.147)
+            j = 2 * NCHECK
+            N_c = abs(min(sig_u_skin, sig_l_skin)) * t_skin * scale
+            nl2 = nlay(SKIN)
+            call plate_D(nl2, E1(1:nl2,SKIN), E2(1:nl2,SKIN), G12(1:nl2,SKIN), nu(1:nl2,SKIN), th(1:nl2,SKIN), &
+                         tl(1:nl2,SKIN), Dm)
+            if (N_c > 0) sout(j + 1) = 1.0d0 / buckling_ratio(Dm, a_rib, (x_spar_2 - x_spar_1) * scale, N_c, 20)
+            N_c = compr * Ez_rib * t_rib * scale
+            nl2 = nlay(RIB)
+            call plate_D(nl2, E1(1:nl2,RIB), E2(1:nl2,RIB), G12(1:nl2,RIB), nu(1:nl2,RIB), th(1:nl2,RIB), &
+                         tl(1:nl2,RIB), Dm)
+            if (N_c > 0) sout(j + 2) = 1.0d0 / buckling_ratio(Dm, (h_spar_1 + h_spar_2) / 2 * scale, &
+                                                             (x_spar_2 - x_spar_1) * scale, N_c, 10)
+            ! von Mises (as the MATLAB code, for comparison)
+            sout(j + 3) = von_mises(sig_u_skin, 0.0d0, tau_skin) * t_skin * scale / (t_skin * scale - coret(SKIN))
+            sout(j + 4) = von_mises(sig_l_skin, 0.0d0, tau_skin) * t_skin * scale / (t_skin * scale - coret(SKIN))
+            if (has_reinf == 1) then
+                sout(j + 5) = von_mises(sig_u_sr, 0.0d0, tau_sr)
+                sout(j + 6) = von_mises(sig_l_sr, 0.0d0, tau_sr)
+            else
+                sout(j + 5) = sout(j + 3)
+                sout(j + 6) = sout(j + 4)
+            end if
+            sout(j + 7) = von_mises(sig_c1u, 0.0d0, tau_c1u)
+            sout(j + 8) = von_mises(sig_c2u, 0.0d0, tau_c2u)
+            sout(j + 9) = von_mises(sig_c1l, 0.0d0, tau_c1l)
+            sout(j + 10) = von_mises(sig_c2l, 0.0d0, tau_c2l)
+            sout(j + 11) = von_mises(0.0d0, -compr * Ez_rib, rib_tau)
+            sout(j + 12) = sout(j + 11)
+            sout(j + 13) = sig_u_skin
+            sout(j + 14) = sig_l_skin
+            sout(j + 15) = tau_skin
+            sout(j + 16) = compr
+            sout(j + 17) = Mb
+            sout(j + 18) = Fs
+            sout(j + 19) = Mt
+        end if
 
         ! ---------- output ----------
         out = 0.0d0
