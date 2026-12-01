@@ -5,7 +5,7 @@ module laminate_module
 
 contains
 
-    subroutine laminate(E1_layer, E2_layer, theta_layer, t_layer, G12_layer, nju_layer, h0, A_lam, D_lam)
+    subroutine laminate(E1_layer, E2_layer, theta_layer, t_layer, G12_layer, nju_layer, h0, A_lam, B_lam, D_lam)
         implicit none
 
         ! Input parameters
@@ -19,6 +19,7 @@ contains
 
         ! Output parameters
         real(8), intent(out) :: A_lam(3,3)
+        real(8), intent(out) :: B_lam(3,3)
         real(8), intent(out) :: D_lam(3,3)
 
         ! Local variables
@@ -33,6 +34,7 @@ contains
 
         ! Initialize output matrices
         A_lam = 0.0d0
+        B_lam = 0.0d0
         D_lam = 0.0d0
 
         ! Get number of layers
@@ -95,8 +97,12 @@ contains
             A_lam = A_lam + Q0 * t_layer(i)
 
             ! Calculate z coordinates for bending stiffness
-            zk = -sum(t_layer) + sum(t_layer(1:n-i+1)) + z0 + h0
-            zk_1 = -sum(t_layer) + sum(t_layer(1:n-i)) + z0 + h0
+            ! Layer 1 at the bottom (z = -H/2); layer i spans t_layer(i)
+            zk_1 = -z0 + sum(t_layer(1:i-1)) + h0
+            zk = zk_1 + t_layer(i)
+
+            ! B_xy of composite laminate (Gibson eq. 7.39)
+            B_lam = B_lam + Q0 * (zk**2 - zk_1**2) / 2.0d0
 
             ! D_xy of composite laminate (Gibson eq. 7.40)
             D_lam = D_lam + Q0 * (zk**3 - zk_1**3) / 3.0d0

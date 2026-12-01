@@ -12,3 +12,7 @@ ply_calc_debug.exe
 *.m
 *.dat
 aerodynamic_data_2G_FW.txt
+
+# Native (Linux/macOS) solver builds from build_fortran.sh
+/ply_calc
+/laminate_calc

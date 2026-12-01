@@ -444,12 +444,12 @@ class CompositeApp:
             values = [float(v) for v in result.stdout.split()]
         except ValueError:
             values = []
-        if result.returncode != 0 or len(values) != 18:
+        if result.returncode != 0 or len(values) != 27:  # A, B, D (3x3 each)
             messagebox.showerror("Calculation error", result.stderr or result.stdout or "No output",
                                  parent=self.root)
             return
         A = [values[0:3], values[3:6], values[6:9]]
-        D = [values[9:12], values[12:15], values[15:18]]
+        D = [values[18:21], values[21:24], values[24:27]]
         self._show_laminate_results(layup, h0, A, D)
 
     def _show_laminate_results(self, layup, h0, A, D):
