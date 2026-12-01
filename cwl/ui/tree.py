@@ -85,10 +85,11 @@ class ModelTree(ttk.Frame):
 
     def refresh_marks(self, project):
         """Status marks of analysis nodes: ✓ done, ⟳ inputs changed since the last run."""
-        status = project.section_status()
-        mark = {"ok": "  ✓", "inputs changed": "  ⟳"}.get(status, "")
-        self.tree.item("section", text="  Section Analysis" + mark,
-                       tags=("warn",) if status == "inputs changed" else ())
+        for node, label, status in (("section", "Section Analysis", project.section_status()),
+                                    ("modal", "Modal Analysis", project.modal_status()),
+                                    ("static", "Static Analysis", project.static_status())):
+            mark = {"ok": "  ✓", "inputs changed": "  ⟳"}.get(status, "")
+            self.tree.item(node, text="  " + label + mark, tags=("warn",) if status == "inputs changed" else ())
 
     def _all(self, parent=""):
         out = []

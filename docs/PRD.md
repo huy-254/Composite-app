@@ -253,7 +253,7 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 
 - **Fortran** (biên dịch tĩnh ra `.exe`):
   - các module `ply`, `laminate`, `section` (mặt cắt 3 ngăn, Megson), `beam` (ráp ma trận K, M), `failure` (Tsai-Hill, ổn định);
-  - giải trị riêng tổng quát K·φ = ω²·M bằng LAPACK `dsygvx`.
+  - giải trị riêng tổng quát K·φ = ω²·M bằng phương pháp lặp không gian con (subspace iteration, Bathe) trên ma trận băng, có kiểm tra dãy Sturm; tự viết trong Fortran nên không cần LAPACK (thay đổi so với dự kiến ban đầu, vì không có bản LAPACK liên kết tĩnh cho Windows).
   - **Máy chưa cài LAPACK vẫn chạy được:** LAPACK được **liên kết tĩnh** (`-static`) vào file `beam_calc.exe`, tức là mã LAPACK nằm sẵn bên trong file `.exe`, giống cách `ply_calc.exe` và `laminate_calc.exe` hiện nay đã gói sẵn thư viện Fortran. File `.exe` chỉ cần các DLL có sẵn của Windows (`KERNEL32.dll`, `msvcrt.dll`).
 - **Python:** giao diện 2 cột cây + nội dung (mục 3a), kiểm tra nhập liệu, đọc/ghi project JSON, vẽ (matplotlib, kể cả hoạt hình 3D), hiển thị công thức.
 - **Trao đổi dữ liệu:** file văn bản có tiêu đề cột (giống `equivalent_beam_full_wing.txt`), để học viên mở xem được bằng Notepad.
@@ -286,7 +286,7 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 | **G0** | Nhận đủ file MATLAB còn thiếu và kết quả MATLAB của project mẫu | Bộ dữ liệu đối chiếu |
 | **G1** ✓ | Khung giao diện 2 cột (cây + nội dung, mục 3a), Bước 1–2 hoàn thiện (F1.x, F2.x), tiếng Anh, project JSON | App lớp/tấm tiếng Anh, hiển thị A, B, D |
 | **G2** ✓ | Bước 3–4: hình học, danh sách NACA + xem trước profile, `section_calc` với kết cấu cố định | Đặc trưng mặt cắt khớp MATLAB, hình vẽ mặt cắt |
-| **G3** | Bước 5–6: `beam_calc` (EB + Timoshenko), tần số, mode, tĩnh | Tần số và độ võng khớp MATLAB, hoạt hình mode |
+| **G3** ✓ | Bước 5–6: `beam_calc` (EB + Timoshenko), tần số, mode, tĩnh | Tần số và độ võng khớp MATLAB, hoạt hình mode |
 | **G4** | Bước 7: ứng suất lớp, Tsai-Hill, ổn định | Biểu đồ chỉ số phá hủy |
 | **G5** | Khung công thức (T1), đóng gói Windows, thử nghiệm với nhóm học viên | Bản cài đặt phòng thí nghiệm |
 

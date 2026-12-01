@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import mech, solvers, wing
+from . import beam, mech, solvers, wing
 from .expr import eval_expr, EXPR_ERRORS
 
 FILE_VERSION = 1
@@ -155,6 +155,10 @@ class Project:
         self.laminates = []
         self.geometry = wing.default_geometry()   # texts of the Wing Geometry / Ribs forms
         self.section = None                       # {"rows": [...], "_sig": ...} (not saved, recomputed)
+        self.beam = beam.default_beam_settings()  # texts of the Beam Model form
+        self.loads = beam.default_loads()         # texts of the Loads form
+        self.modal = None                         # {"eb"/"timo": modes, "_sig"} (not saved)
+        self.static = None                        # {"eb"/"timo": nodes, "_sig"} (not saved)
         self.dirty = False
 
     # ---------- lookup ----------
@@ -319,6 +323,52 @@ class Project:
             return "inputs changed"
         return "ok"
 
+    def modal_signature(self):
+        return json.dumps({"g": self.geometry, "b": self.beam}, sort_keys=True)
+
+    def static_signature(self):
+        return json.dumps({"g": self.geometry, "b": self.beam, "l": self.loads}, sort_keys=True)
+
+    def modal_status(self):
+        if self.modal is None:
+            return "not calculated"
+        return "ok" if self.modal["_sig"] == self.modal_signature() else "inputs changed"
+
+    def static_status(self):
+        if self.static is None:
+            return "not calculated"
+        return "ok" if self.static["_sig"] == self.static_signature() else "inputs changed"
+
+    def theories(self):
+        theory, _ = beam.evaluate_settings(self.beam)
+        return ["eb", "timo"] if theory == "both" else [theory]
+
+    def _current_section(self):
+        if self.section_status() != "ok":
+            self.run_section_analysis()
+        return self.section["rows"]
+
+    def run_modal(self):
+        """Modal analysis with the selected beam theories (runs the section analysis if needed)."""
+        theory, nmodes = beam.evaluate_settings(self.beam)
+        rows = self._current_section()
+        w = self.wing()
+        res = {"_sig": self.modal_signature(), "info": {}}
+        for th in self.theories():
+            res[th], res["info"][th] = beam.modal_analysis(rows, w, th, nmodes)
+        self.modal = res
+        return res
+
+    def run_static(self):
+        rows = self._current_section()
+        w = self.wing()
+        loads = beam.evaluate_loads(self.loads, w.span)
+        res = {"_sig": self.static_signature()}
+        for th in self.theories():
+            res[th] = beam.static_analysis(rows, w, th, loads)
+        self.static = res
+        return res
+
     def run_section_analysis(self):
         w = self.wing()
         rows = wing.section_analysis(w)
@@ -329,7 +379,8 @@ class Project:
     def to_dict(self):
         return {"format": "Composite Wing Lab project", "version": FILE_VERSION, "name": self.name,
                 "plies": [p.to_dict() for p in self.plies],
-                "laminates": [l.to_dict() for l in self.laminates], "geometry": self.geometry}
+                "laminates": [l.to_dict() for l in self.laminates], "geometry": self.geometry,
+                "beam": self.beam, "loads": self.loads}
 
     @classmethod
     def from_dict(cls, d):
@@ -343,6 +394,12 @@ class Project:
         geometry = wing.default_geometry()
         geometry.update(d.get("geometry", {}))
         prj.geometry = geometry
+        settings = beam.default_beam_settings()
+        settings.update(d.get("beam", {}))
+        prj.beam = settings
+        loads = beam.default_loads()
+        loads.update(d.get("loads", {}))
+        prj.loads = loads
         return prj
 
     def save(self, path):

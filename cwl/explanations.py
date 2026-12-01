@@ -170,3 +170,38 @@ def section_explanation(key, row):
                 ("f", f"I_m = {fmt(row['Im'])} kg·m   (about the elastic axis),   ρI = {fmt(row['rhoI'])} kg·m"),
                 ("p", "The ribs are smeared along the span using the spacing of the rib bay around the section.")]
     return [("p", "")]
+
+
+def beam_explanation(theory):
+    out = [("h", "Equivalent beam model"),
+           ("p", "The full wing is a beam along y, clamped at the fuselage (all 5 degrees of freedom fixed at "
+                 "y = ±clamp). Each node has 5 degrees of freedom: w, θ (vertical bending), φ (twist), u, ψ "
+                 "(in-plane bending). The section properties come from 4 Structure Details."),
+           ("f", "U = ½∫ [EI·w''² + 2·EI_xz·w''·u'' + EI_z·u''² + GJ·φ'²] dy"),
+           ("f", "T = ½∫ [m·((ẇ − e·φ̇)² + (u̇ − e_z·φ̇)²) + I_m·φ̇²] dy"),
+           ("p", "e and e_z are the distances from the shear centre (elastic axis) to the centre of mass: they "
+                 "couple bending and torsion through the mass matrix.")]
+    if theory in ("timo", "both"):
+        out += [("p", "Timoshenko: vertical bending also includes the shear deformation (κGA) and the rotary "
+                      "inertia ρI, with Φ = 12·EI/(κGA·L²). As κGA → ∞ it becomes the Euler-Bernoulli beam.")]
+    return out
+
+
+def modal_explanation():
+    return [("h", "Natural frequencies"),
+            ("f", "K·φ = ω²·M·φ,     f = ω / 2π"),
+            ("p", "The wing is symmetric about y = 0, so every mode is either symmetric (w, φ, u the same on "
+                  "both halves) or antisymmetric (opposite signs). Because both halves are clamped at the "
+                  "fuselage, most modes come in symmetric/antisymmetric pairs with the same frequency."),
+            ("p", "The type of a mode is the group of degrees of freedom with the largest share of the kinetic "
+                  "energy φᵀ·M·φ: vertical bending (w, θ), torsion (φ) or in-plane bending (u, ψ).")]
+
+
+def static_explanation():
+    return [("h", "Static analysis"),
+            ("p", "Point loads (split between the front and rear spar) and the weight n·g·m act on the wing. "
+                  "At each station the shear force and the torque about the shear centre of all loads outboard "
+                  "are computed; their changes between stations are applied as nodal forces and moments:"),
+            ("f", "K·d = F"),
+            ("p", "Deformation of the leading and trailing edges (d = distance from the elastic axis):"),
+            ("f", "u_z = w + d·sin φ,    u_x = u + d·(cos φ − 1),    |u| = √(u_x² + u_z²)")]

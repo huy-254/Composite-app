@@ -26,6 +26,7 @@ class MainWindow:
         self.project = model.Project()
         self.panel = None
         self.current_node = None
+        self.selected_mode = 0
 
         self._build_menu()
         outer = ttk.PanedWindow(root, orient="horizontal")

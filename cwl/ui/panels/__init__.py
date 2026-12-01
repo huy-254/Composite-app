@@ -4,10 +4,14 @@ from .materials import MaterialsPanel, PlyPanel
 from .laminates import LaminatesPanel, LaminatePanel
 from .geometry import AirfoilPanel, GeometryPanel, RibsPanel
 from .planned import PlannedPanel
+from .solution import (BeamPanel, DeformationPanel, FrequenciesPanel, LoadsPanel, ModeShapesPanel,
+                       SolutionPanel, StaticPanel)
 from .structure import SectionPanel, StructurePanel, ViewerPanel
 
 SIMPLE = {"geometry": GeometryPanel, "airfoil": AirfoilPanel, "ribs": RibsPanel, "structure": StructurePanel,
-          "section": SectionPanel, "viewer": ViewerPanel}
+          "section": SectionPanel, "viewer": ViewerPanel, "beam": BeamPanel, "solution": SolutionPanel,
+          "loads": LoadsPanel, "freq": FrequenciesPanel, "modes": ModeShapesPanel, "static": StaticPanel,
+          "total": DeformationPanel}
 
 
 def panel_for(node, parent, app):
@@ -24,6 +28,10 @@ def panel_for(node, parent, app):
         lam = app.project.laminate(node[4:])
         if lam is not None:
             return LaminatePanel(parent, app, lam)
+    if node == "modal":
+        return FrequenciesPanel(parent, app, "6  Solution › Modal Analysis")
+    if node == "dir":
+        return DeformationPanel(parent, app, directional=True)
     if node in SIMPLE:
         return SIMPLE[node](parent, app)
     return PlannedPanel(parent, app, node)

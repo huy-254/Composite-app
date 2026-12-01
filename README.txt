@@ -20,7 +20,14 @@ Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Expla
   (EA, EI, EI_z, EI_xz, GJ, κGA, m, Im, tâm cắt, trọng tâm theo sải, biểu đồ + bảng,
   xuất equivalent_beam_full_wing.txt, so sánh với file MATLAB); Section Viewer.
   Kết quả khớp file equivalent_beam_full_wing.txt của MATLAB (801 mặt cắt, 15 cột).
-Các mục 5-6 trên cây sẽ làm ở G3-G4 (xem docs/PRD.md).
+Đã làm (G3):
+- 5 Beam Model: dầm Euler-Bernoulli / Timoshenko / cả hai, số mode.
+- 6 Solution: Loads (tải tập trung, hệ số nhân, tỉ lệ chia dầm, hệ số tải, nhập
+  từ file), Modal Analysis (bảng tần số, đối xứng/phản đối xứng, dạng dao động,
+  hoạt hình 3D), Static Analysis (độ võng, góc xoắn, nội lực; Total và
+  Directional Deformation dạng màu 3D).
+  Bộ giải trị riêng viết bằng Fortran (lặp không gian con), không cần LAPACK.
+Mục Safety Factor / Ply Detail sẽ làm ở G4 (xem docs/PRD.md).
 
 Biên dịch lại phần Fortran:
    Windows:      build_fortran.bat
@@ -37,6 +44,8 @@ Cấu trúc mã nguồn:
 - cwl/mech.py         - đại số 3x3, Tsai-Hill, lớp vải dệt
 - cwl/wing.py         - hình học cánh, profile, kết cấu cánh mẫu, phân tích mặt cắt
 - section.f90         - Fortran: đặc trưng mặt cắt 3 ngăn (chuyển từ cross_section_analysis_CW.m)
+- beam.f90            - Fortran: phần tử dầm EB/Timoshenko, bộ giải trị riêng và tĩnh
+- cwl/beam.py         - tải, phân tích dao động và tĩnh của toàn cánh
 - cwl/explanations.py - nội dung khung Explanation
 - cwl/ui/             - giao diện (tkinter)
 - tools/make_icons.py - tạo icon cho cây mô hình (cần Pillow, chỉ dùng khi phát triển)
