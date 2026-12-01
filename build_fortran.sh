@@ -14,5 +14,6 @@ else
 fi
 $FC -O2 -static -J "$MODDIR" -o "ply_calc$EXT" ply.f90 ply_calc.f90
 $FC -O2 -static -J "$MODDIR" -o "laminate_calc$EXT" laminate.f90 laminate_calc.f90
+$FC -O2 -static -J "$MODDIR" -o "section_calc$EXT" laminate.f90 section.f90 section_calc.f90
 rm -rf "$MODDIR"
-echo "Built ply_calc$EXT and laminate_calc$EXT"
+echo "Built ply_calc$EXT, laminate_calc$EXT and section_calc$EXT"

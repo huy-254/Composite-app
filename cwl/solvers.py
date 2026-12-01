@@ -3,6 +3,7 @@
 The executables live in the project root:
     ply_calc(.exe)      ply properties from fiber + matrix (ply.f90)
     laminate_calc(.exe) A, B, D matrices of a laminate (laminate.f90)
+    section_calc(.exe)  wing cross-section properties along the span (section.f90)
 On Windows the .exe files are used; on Linux/macOS the native builds from
 build_fortran.sh (same names without extension).
 """
@@ -53,6 +54,11 @@ def _run(name, text):
         return [float(v) for v in result.stdout.split()]
     except ValueError:
         raise SolverError(f"Unexpected output from {exe.name}:\n{result.stdout}") from None
+
+
+def run_raw(name, text):
+    """Run a solver with a text input; return all numbers it prints."""
+    return _run(name, text)
 
 
 def ply_properties(inputs):
