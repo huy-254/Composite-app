@@ -200,6 +200,9 @@ class MainWindow:
         ok = obj.status() == "ok"
         t.item(node, text="  " + obj.name + ("" if ok else "  ⚠"), tags=() if ok else ("warn",))
 
+    def refresh_marks(self):
+        self.tree.refresh_marks(self.project)
+
     def rename_tree_item(self, node, _name):
         self.refresh_tree_item(node)
 

@@ -4,7 +4,8 @@ Composite Wing Lab - phần mềm phân tích kết cấu cánh composite (giả
 Chạy chương trình:
    python app.py            (hoặc bấm đúp run_gui.bat trên Windows)
 
-Yêu cầu: Python 3.10+ có tkinter. Giai đoạn G1 không cần thư viện ngoài.
+Yêu cầu: Python 3.10+ có tkinter, và matplotlib + numpy cho các biểu đồ:
+   pip install -r requirements.txt
 
 Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Explanation ở dưới.
 Đã làm (G1):
@@ -12,7 +13,14 @@ Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Expla
   lấy từ thư viện. Nút ⓘ cạnh mỗi kết quả hiện công thức và giá trị trung gian.
 - 2 Laminates: xếp lớp, hình vẽ chồng lớp, ma trận A, B, D.
 - Lưu/mở project (*.cwl), mở cánh mẫu (Open sample wing).
-Các mục 3-6 trên cây sẽ làm ở G2-G4 (xem docs/PRD.md).
+Đã làm (G2):
+- 3 Wing Geometry: hình học cánh (vẽ lại ngay khi đổi số), Airfoil (NACA 4 chữ số
+  + profile cánh mẫu, có hình xem trước), Ribs (vị trí gân).
+- 4 Structure Details: bảng xếp lớp cố định của cánh mẫu; Section Analysis
+  (EA, EI, EI_z, EI_xz, GJ, κGA, m, Im, tâm cắt, trọng tâm theo sải, biểu đồ + bảng,
+  xuất equivalent_beam_full_wing.txt, so sánh với file MATLAB); Section Viewer.
+  Kết quả khớp file equivalent_beam_full_wing.txt của MATLAB (801 mặt cắt, 15 cột).
+Các mục 5-6 trên cây sẽ làm ở G3-G4 (xem docs/PRD.md).
 
 Biên dịch lại phần Fortran:
    Windows:      build_fortran.bat
@@ -27,6 +35,8 @@ Cấu trúc mã nguồn:
 - cwl/model.py        - dữ liệu project (lớp, tấm), lưu/mở file
 - cwl/solvers.py      - gọi các chương trình Fortran
 - cwl/mech.py         - đại số 3x3, Tsai-Hill, lớp vải dệt
+- cwl/wing.py         - hình học cánh, profile, kết cấu cánh mẫu, phân tích mặt cắt
+- section.f90         - Fortran: đặc trưng mặt cắt 3 ngăn (chuyển từ cross_section_analysis_CW.m)
 - cwl/explanations.py - nội dung khung Explanation
 - cwl/ui/             - giao diện (tkinter)
 - tools/make_icons.py - tạo icon cho cây mô hình (cần Pillow, chỉ dùng khi phát triển)

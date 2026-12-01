@@ -119,3 +119,54 @@ def woven_explanation(key, project, ply):
     if base is not None:
         out.append(("p", f"Base ply: {base.name}"))
     return out
+
+
+def section_explanation(key, row):
+    """Explanation of one section property at one station (row from wing.section_analysis)."""
+    y, c = row["y"], row["c"]
+    head = ("p", f"Values at y = {fmt(y, 4)} m (chord c = {fmt(c, 4)} m).")
+    if key == "EA":
+        return [("h", f"Axial stiffness  EA = {fmt(row['EA'])} N"), head,
+                ("f", "EA = Σ Ex,i · A_i      (skin, spar webs, caps, side caps, reinforcement strips)"),
+                ("p", "Ex,i is the effective modulus of each part along the span, from its laminate: "
+                      "Ex = 1/S11 with S = (A/t)⁻¹. Foam cores count with their own (small) modulus.")]
+    if key == "EI":
+        return [("h", f"Bending stiffness (vertical)  EI = {fmt(row['EI'])} N·m²"), head,
+                ("f", "z_E = Σ Ex,i·A_i·z_i / Σ Ex,i·A_i" + f"   = {fmt(row['z_E'], 4)}·c   (neutral axis)"),
+                ("f", "EI = Σ Ex,i·(I_i + A_i·(z_i − z_E)²)"),
+                ("p", "The spar caps use the bending stiffness of their own laminate (D matrix) about the neutral "
+                      "axis; the skin is split into 2 × 100 strips that follow the airfoil.")]
+    if key == "EI_z":
+        return [("h", f"Bending stiffness (chordwise)  EI_z = {fmt(row['EI_z'])} N·m²"), head,
+                ("f", "x_N = Σ Ex,i·A_i·x_i / Σ Ex,i·A_i" + f"   = {fmt(row['x_N'], 4)}·c"),
+                ("f", "EI_z = Σ Ex,i·(I_i,own + A_i·(x_i − x_N)²)"),
+                ("f", "EI_xz = −Σ Ex,i·A_i·(x_i − x_N)·(z_i − z_E)" + f"   = {fmt(row['EI_xz'])} N·m²"),
+                ("p", "EI_xz couples vertical and chordwise bending: it is not zero because the section is not "
+                      "symmetric about the chord line.")]
+    if key == "GJ":
+        return [("h", f"Torsional stiffness  GJ = {fmt(row['GJ'])} N·m²"), head,
+                ("p", "Three closed cells (nose, box between the spars, trailing cell). For a torque T the shear "
+                      "flows q1, q2, q3 must give the same twist rate in every cell:"),
+                ("f", "dθ/dy = 1/(2·A_R·G) ∮ q ds/t   (same for R = 1, 2, 3)"),
+                ("f", "T = 2·(A1·q1 + A2·q2 + A3·q3),        GJ = T / (dθ/dy)"),
+                ("table", ["cell", "area (m²)", "q for T = 1 N·m (N/m)"],
+                 [[str(i + 1), fmt(row[f"A{i + 1}"] * c * c), fmt(row[f"q{i + 1}"])] for i in range(3)])]
+    if key == "x_E":
+        return [("h", f"Shear centre  x_E = {fmt(row['x_E'], 4)}·c from the leading edge"), head,
+                ("p", "A shear force through the shear centre bends the wing without twisting it. Cut the three "
+                      "cells open, find the open-section shear flow in the spar webs, then close the cells with "
+                      "constant flows so that the twist is zero. Moments about the leading edge give x_E."),
+                ("p", f"Centre of mass x_C = {fmt(row['x_C'], 4)}·c. The distance (x_C − x_E)·c couples "
+                      "bending and torsion in the vibration modes.")]
+    if key == "kGA":
+        return [("h", f"Transverse shear stiffness  κGA = {fmt(row['kGA'])} N"), head,
+                ("p", "From the complementary strain energy of the shear flows caused by a shear force S "
+                      "through the shear centre:"),
+                ("f", "κGA = S² / ∮ q²/(G·t) ds"),
+                ("p", "Used by the Timoshenko beam (stage G3).")]
+    if key == "m":
+        return [("h", f"Mass per unit length  m = {fmt(row['m'])} kg/m"), head,
+                ("f", "m = Σ ρ_i·A_i + rib mass / rib spacing"),
+                ("f", f"I_m = {fmt(row['Im'])} kg·m   (about the elastic axis),   ρI = {fmt(row['rhoI'])} kg·m"),
+                ("p", "The ribs are smeared along the span using the spacing of the rib bay around the section.")]
+    return [("p", "")]

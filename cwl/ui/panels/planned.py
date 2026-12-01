@@ -4,22 +4,6 @@ from tkinter import ttk
 from .base import Panel
 
 PLANNED = {
-    "geometry": ("3  Wing Geometry", "G2",
-                 ["Half span, inner (constant-chord) section length, root and tip chord, leading-edge offset",
-                  "Front and rear spar positions (% chord), fuselage clamp position",
-                  "Planform drawing that updates as you type, wing area, aspect ratio, taper ratio"]),
-    "airfoil": ("3  Wing Geometry › Airfoil", "G2",
-                ["List of NACA 4-digit airfoils and the sample wing airfoil",
-                 "Preview of the selected airfoil with the spar positions"]),
-    "ribs": ("3  Wing Geometry › Ribs", "G2", ["Table of rib positions along the span"]),
-    "structure": ("4  Structure Details", "G2",
-                  ["Read-only table of the sample wing layup: skin, spar webs, spar caps, side caps, ribs",
-                   "Three spanwise zones: zone 1 (< 1.75 m), zone 2 (1.75–3.75 m), outer wing"]),
-    "section": ("4  Structure Details › Section Analysis", "G2",
-                ["Three-cell thin-walled section: EA, EI, EI_z, EI_xz, GJ, κGA, mass, shear centre",
-                 "Plots along the span and export of the equivalent beam table"]),
-    "viewer": ("4  Structure Details › Section Viewer", "G2",
-               ["Cross-section drawing at any spanwise position, with centroid, shear centre and shear flow"]),
     "beam": ("5  Beam Model", "G3", ["Euler-Bernoulli and/or Timoshenko beam elements, number of modes"]),
     "solution": ("6  Solution", "G3", ["Loads, modal analysis and static analysis of the full wing"]),
     "loads": ("6  Solution › Loads", "G3",

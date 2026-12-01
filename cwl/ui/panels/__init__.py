@@ -2,7 +2,12 @@
 from .base import Panel
 from .materials import MaterialsPanel, PlyPanel
 from .laminates import LaminatesPanel, LaminatePanel
+from .geometry import AirfoilPanel, GeometryPanel, RibsPanel
 from .planned import PlannedPanel
+from .structure import SectionPanel, StructurePanel, ViewerPanel
+
+SIMPLE = {"geometry": GeometryPanel, "airfoil": AirfoilPanel, "ribs": RibsPanel, "structure": StructurePanel,
+          "section": SectionPanel, "viewer": ViewerPanel}
 
 
 def panel_for(node, parent, app):
@@ -19,4 +24,6 @@ def panel_for(node, parent, app):
         lam = app.project.laminate(node[4:])
         if lam is not None:
             return LaminatePanel(parent, app, lam)
+    if node in SIMPLE:
+        return SIMPLE[node](parent, app)
     return PlannedPanel(parent, app, node)

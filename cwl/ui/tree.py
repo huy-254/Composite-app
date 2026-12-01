@@ -75,12 +75,20 @@ class ModelTree(ttk.Frame):
                     mark = "" if lam.status() == "ok" else "  ⚠"
                     self.tree.insert("laminates", "end", iid=f"lam:{lam.id}", text="  " + lam.name + mark,
                                      image=self.images["laminate"], tags=tags)
+        self.refresh_marks(project)
         for n in self._all():
             if not open_nodes or n in open_nodes or n in ("materials", "laminates", "geometry", "structure",
                                                            "solution", "modal", "static"):
                 self.tree.item(n, open=True)
         if selected and self.tree.exists(selected):
             self.select(selected, notify=False)
+
+    def refresh_marks(self, project):
+        """Status marks of analysis nodes: ✓ done, ⟳ inputs changed since the last run."""
+        status = project.section_status()
+        mark = {"ok": "  ✓", "inputs changed": "  ⟳"}.get(status, "")
+        self.tree.item("section", text="  Section Analysis" + mark,
+                       tags=("warn",) if status == "inputs changed" else ())
 
     def _all(self, parent=""):
         out = []

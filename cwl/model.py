@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import mech, solvers
+from . import mech, solvers, wing
 from .expr import eval_expr, EXPR_ERRORS
 
 FILE_VERSION = 1
@@ -153,6 +153,8 @@ class Project:
         self.path = None
         self.plies = []
         self.laminates = []
+        self.geometry = wing.default_geometry()   # texts of the Wing Geometry / Ribs forms
+        self.section = None                       # {"rows": [...], "_sig": ...} (not saved, recomputed)
         self.dirty = False
 
     # ---------- lookup ----------
@@ -302,11 +304,32 @@ class Project:
         self.dirty = True
         return lam.results
 
+    # ---------- wing ----------
+    def geometry_signature(self):
+        return json.dumps(self.geometry, sort_keys=True)
+
+    def wing(self):
+        """Evaluated wing geometry; raises wing.GeometryError."""
+        return wing.evaluate_geometry(self.geometry)
+
+    def section_status(self):
+        if self.section is None:
+            return "not calculated"
+        if self.section["_sig"] != self.geometry_signature():
+            return "inputs changed"
+        return "ok"
+
+    def run_section_analysis(self):
+        w = self.wing()
+        rows = wing.section_analysis(w)
+        self.section = {"rows": rows, "_sig": self.geometry_signature()}
+        return rows
+
     # ---------- files ----------
     def to_dict(self):
         return {"format": "Composite Wing Lab project", "version": FILE_VERSION, "name": self.name,
                 "plies": [p.to_dict() for p in self.plies],
-                "laminates": [l.to_dict() for l in self.laminates]}
+                "laminates": [l.to_dict() for l in self.laminates], "geometry": self.geometry}
 
     @classmethod
     def from_dict(cls, d):
@@ -317,6 +340,9 @@ class Project:
         prj = cls(d.get("name", "Untitled"))
         prj.plies = [Ply.from_dict(x) for x in d.get("plies", [])]
         prj.laminates = [Laminate.from_dict(x) for x in d.get("laminates", [])]
+        geometry = wing.default_geometry()
+        geometry.update(d.get("geometry", {}))
+        prj.geometry = geometry
         return prj
 
     def save(self, path):

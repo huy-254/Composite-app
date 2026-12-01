@@ -285,7 +285,7 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 |---|---|---|
 | **G0** | Nhận đủ file MATLAB còn thiếu và kết quả MATLAB của project mẫu | Bộ dữ liệu đối chiếu |
 | **G1** ✓ | Khung giao diện 2 cột (cây + nội dung, mục 3a), Bước 1–2 hoàn thiện (F1.x, F2.x), tiếng Anh, project JSON | App lớp/tấm tiếng Anh, hiển thị A, B, D |
-| **G2** | Bước 3–4: hình học, danh sách NACA + xem trước profile, `section_calc` với kết cấu cố định | Đặc trưng mặt cắt khớp MATLAB, hình vẽ mặt cắt |
+| **G2** ✓ | Bước 3–4: hình học, danh sách NACA + xem trước profile, `section_calc` với kết cấu cố định | Đặc trưng mặt cắt khớp MATLAB, hình vẽ mặt cắt |
 | **G3** | Bước 5–6: `beam_calc` (EB + Timoshenko), tần số, mode, tĩnh | Tần số và độ võng khớp MATLAB, hoạt hình mode |
 | **G4** | Bước 7: ứng suất lớp, Tsai-Hill, ổn định | Biểu đồ chỉ số phá hủy |
 | **G5** | Khung công thức (T1), đóng gói Windows, thử nghiệm với nhóm học viên | Bản cài đặt phòng thí nghiệm |

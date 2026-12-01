@@ -49,6 +49,7 @@ def setup(root):
     style.map("Accent.TButton", background=[("active", "#1D4ED8"), ("disabled", "#93C5FD")],
               foreground=[("disabled", "#FFFFFF")])
     style.configure("Info.TButton", padding=(2, 0), width=2)
+    style.configure("Small.TButton", padding=(6, 1))
     style.configure("Treeview", rowheight=26, background=PANEL_BG, fieldbackground=PANEL_BG, bordercolor=BORDER)
     style.map("Treeview", background=[("selected", ACCENT_BG)], foreground=[("selected", "#1E3A8A")])
     style.configure("Table.Treeview", background=BG, fieldbackground=BG, rowheight=24)
