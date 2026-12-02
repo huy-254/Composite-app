@@ -43,7 +43,9 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - Vỏ vùng 2 gần y = 1.76 m còn SF < 1: chờ người dùng quyết định có gia cường vỏ không.
 - Release v1.0: người dùng tự tạo trên GitHub (đã hướng dẫn). Pull request gộp vào `main`: chưa hỏi lại.
 - Thử bộ cài với học viên ở phòng thí nghiệm.
-- Chuyển trang còn chưa mượt: đã gợi ý hướng (giữ panel đã dựng, vẽ đồ thị sau khi hiện trang); chờ người dùng.
+- Chuyển trang: MainWindow giữ tối đa 30 trang đã dựng (khoá = node, + selected_mode / detail_target), dùng lại khi
+  `revision` chưa đổi (tăng ở mark_dirty, refresh_tree, mở project). Trang nặng vẽ đồ thị qua `Panel.after_shown`.
+  Panel có `on_shown` (mỗi lần hiện) và `on_hidden` (Mode Shapes dừng hoạt hình). Nếu chưa đủ mượt: cân nhắc Qt.
 - Người dùng từ chối mở host m-selig.ae.illinois.edu: profile chỉ gồm các họ tính bằng công thức.
 
 ## Lưu ý kỹ thuật

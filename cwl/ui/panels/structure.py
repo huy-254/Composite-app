@@ -108,7 +108,7 @@ class SectionPanel(Panel):
         xs.grid(row=1, column=0, sticky="ew")
         tframe.rowconfigure(0, weight=1)
         tframe.columnconfigure(0, weight=1)
-        self._show()
+        self.after_shown(self._show)
 
     def _rows(self):
         return self.project.section["rows"] if self.project.section else None

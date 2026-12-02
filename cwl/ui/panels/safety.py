@@ -68,7 +68,7 @@ class SafetyFactorPanel(SolvePanel):
                                   "row). Without a selection the critical ply is opened.",
                   style="Muted.TLabel").grid(
             row=3, column=0, sticky="w", pady=(4, 0))
-        self._show()
+        self.after_shown(self._show)
 
     def solve(self):
         if self._solve(self.project.run_static, "Static analysis"):
@@ -286,7 +286,7 @@ class PlyDetailPanel(Panel):
         self.plot = PlotArea(main, figsize=(3.6, 4.2), toolbar=False)
         self.plot.pack(side="left", fill="y", padx=(10, 0))
         self.detail = None
-        self._set_station(self.index)
+        self.after_shown(lambda: self._set_station(self.index))
 
     def _typed_y(self):
         try:

@@ -504,13 +504,14 @@ class ModeShapesPanel(Panel):
         self.lims = self.geom.limits(np.concatenate([Xp, Xm]), np.concatenate([Zp, Zm]))
         self.title.configure(text=f"{m['f']:.3f} Hz  ·  {'symmetric' if m['symmetry'] == 'sym' else 'antisymmetric'}"
                                   f"  ·  {m['kind']}")
-        self.explain([("h", f"Mode {k + 1}: {m['f']:.3f} Hz ({THEORY_LABEL[self.theory.get()]})"),
+        self._mode_text = ([("h", f"Mode {k + 1}: {m['f']:.3f} Hz ({THEORY_LABEL[self.theory.get()]})"),
                       ("p", f"{'Symmetric' if m['symmetry'] == 'sym' else 'Antisymmetric'} mode. Kinetic energy: "
                             f"vertical bending {m['energy'][0] * 100:.0f} %, torsion {m['energy'][1] * 100:.0f} %, "
                             f"in-plane bending {m['energy'][2] * 100:.0f} %."),
                       ("p", "The wing is drawn at its true proportions with the real airfoil. The amplitude of "
                             "a mode shape is arbitrary: it is scaled so that the largest displacement is 10 % of "
                             "the half span (or the largest twist 30°). Colour = total displacement.")])
+        self.explain(self._mode_text)
         self.cache.clear()
         self._show_frame()
         if self.playing and self._job is None:
@@ -549,6 +550,20 @@ class ModeShapesPanel(Panel):
         self._show_frame()
         self._job = self.after(self.DELAY, self._tick)
 
+    def on_hidden(self):
+        if self._job:                      # no animation while the page is not on screen
+            self.after_cancel(self._job)
+            self._job = None
+
+    def on_shown(self):
+        super().on_shown()
+        if getattr(self, "res", None) is None:
+            return
+        if getattr(self, "_mode_text", None):
+            self.explain(self._mode_text)
+        if self.playing and self._job is None:
+            self._job = self.after(self.DELAY, self._tick)
+
     def destroy(self):
         for job in (self._job, self._resize_job):
             if job:
@@ -571,7 +586,7 @@ class StaticPanel(SolvePanel):
         self.plot.grid(row=2, column=0, sticky="nsew")
         self.body.rowconfigure(2, weight=1)
         self.body.columnconfigure(0, weight=1)
-        self._show()
+        self.after_shown(self._show)
 
     def solve(self):
         if self._solve(self.project.run_static, "Static analysis"):
@@ -669,7 +684,7 @@ class DeformationPanel(SolvePanel):
         self.body.rowconfigure(3, weight=1)
         self.body.columnconfigure(0, weight=1)
         self.geom = None
-        self._show()
+        self.after_shown(self._show)
 
     def solve(self):
         if self._solve(self.project.run_static, "Static analysis"):

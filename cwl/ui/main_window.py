@@ -48,6 +48,9 @@ class MainWindow:
         self.current_node = None
         self.selected_mode = 0
         self.detail_target = None
+        self.panels = {}           # (node, target) -> (panel, project revision when built)
+        self._panel_key = None
+        self.revision = 0          # increases with every change of the project
 
         self._build_menu()
         outer = ttk.PanedWindow(root, orient="horizontal")
@@ -128,6 +131,8 @@ class MainWindow:
     def _set_project(self, project, select="materials"):
         self.project = project
         self.current_node = None
+        self.revision += 1
+        self.clear_panels()
         self.tree.build(project)
         self._update_title()
         self.select(select)
@@ -137,6 +142,7 @@ class MainWindow:
         self.root.title(f"{star}{self.project.name} — {APP_NAME}")
 
     def mark_dirty(self):
+        self.revision += 1             # pages built before this change are rebuilt when shown again
         self.project.dirty = True
         self._update_title()
 
@@ -222,26 +228,77 @@ class MainWindow:
         if node != self.current_node:
             self._show(node)
 
+    # ---------- panels: built once, kept, shown again while the project has not changed ----------
+    CACHE_SIZE = 30
+
+    def _cache_key(self, node):
+        # panels that open on a target chosen elsewhere are kept per target
+        if node == "modes":
+            return node, self.selected_mode
+        if node == "plydetail":
+            return node, self.detail_target
+        return node, None
+
     def _show(self, node):
-        # Build the new panel while the old one is still on screen, lay it out, then swap the two
-        # in one step: no empty frame and no half-drawn panel is ever shown.
         old = self.panel
         self.current_node = node
-        self.root.config(cursor="watch")
-        try:
-            new = panel_for(node, self.content, self)
-        finally:
-            self.root.config(cursor="")
-        self.panel = new
+        key = self._cache_key(node)
+        entry = self.panels.get(key)
+        if entry is not None and (entry[1] != self.revision or not entry[0].winfo_exists()):
+            if entry[0].winfo_exists() and entry[0] is not old:
+                entry[0].destroy()
+            del self.panels[key]
+            entry = None
+        if entry is not None and entry[0] is old:
+            # the same page again (e.g. after Solve): rebuild it
+            del self.panels[key]
+            entry = None
         if old is not None:
-            new.place(in_=old, x=0, y=0, relwidth=1, relheight=1)   # cover the old panel
-            self.root.update_idletasks()
-            new.place_forget()
-            old.destroy()
+            old.on_hidden()
+            if self._panel_key is not None and self._panel_key in self.panels:
+                # the page we leave shows the current state (its own edits included)
+                self.panels[self._panel_key] = (old, self.revision)
+        if entry is None:
+            self.root.config(cursor="watch")
+            try:
+                new = panel_for(node, self.content, self)
+            finally:
+                self.root.config(cursor="")
+            self.panels[key] = (new, self.revision)
+            if old is not None and old.winfo_exists():
+                # lay the new page out over the old one, then swap: no empty or half-drawn frame
+                new.place(in_=old, x=0, y=0, relwidth=1, relheight=1)
+                self.root.update_idletasks()
+                new.place_forget()
+        else:
+            new = entry[0]
+        self.panels[key] = self.panels.pop(key)            # most recently used last
+        if old is not None and old.winfo_exists():
+            if any(p is old for p, _ in self.panels.values()):
+                old.pack_forget()
+            else:
+                old.destroy()
+        self.panel = new
+        self._panel_key = key
         new.pack(fill="both", expand=True)
         new.on_shown()
+        if getattr(new, "_deferred", None):
+            self.root.after(15, new.run_deferred)
+        while len(self.panels) > self.CACHE_SIZE:          # forget the least recently used pages
+            k = next(iter(self.panels))
+            p, _ = self.panels.pop(k)
+            if p is not new and p.winfo_exists():
+                p.destroy()
+
+    def clear_panels(self):
+        for p, _ in self.panels.values():
+            if p is not self.panel and p.winfo_exists():
+                p.destroy()
+        self.panels = {}
+        self._panel_key = None
 
     def refresh_tree(self):
+        self.revision += 1
         self.tree.build(self.project)
 
     def refresh_tree_item(self, node):
