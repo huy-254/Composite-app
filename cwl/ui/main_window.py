@@ -225,12 +225,23 @@ class MainWindow:
             self._show(node)
 
     def _show(self, node):
-        if self.panel is not None:
-            self.panel.destroy()
+        # Build the new panel while the old one is still on screen, lay it out, then swap the two
+        # in one step: no empty frame and no half-drawn panel is ever shown.
+        old = self.panel
         self.current_node = node
-        self.panel = panel_for(node, self.content, self)
-        self.panel.pack(fill="both", expand=True)
-        self.panel.on_shown()
+        self.root.config(cursor="watch")
+        try:
+            new = panel_for(node, self.content, self)
+        finally:
+            self.root.config(cursor="")
+        self.panel = new
+        if old is not None:
+            new.place(in_=old, x=0, y=0, relwidth=1, relheight=1)   # cover the old panel
+            self.root.update_idletasks()
+            new.place_forget()
+            old.destroy()
+        new.pack(fill="both", expand=True)
+        new.on_shown()
 
     def refresh_tree(self):
         self.tree.build(self.project)

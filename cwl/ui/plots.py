@@ -26,15 +26,21 @@ class PlotArea(ttk.Frame):
             return
         self.figure = Figure(figsize=figsize, dpi=90, layout="constrained")
         self.canvas = FigureCanvasTkAgg(self.figure, master=self)
+        self.toolbar = None
         if toolbar:
             bar = NavigationToolbar2Tk(self.canvas, self, pack_toolbar=False)
             bar.update()
             bar.pack(side="bottom", fill="x")
+            self.toolbar = bar
         self.canvas.get_tk_widget().pack(fill="both", expand=True)
 
     def draw(self):
         if self.figure is not None:
             self.canvas.draw_idle()
+
+    def navigating(self):
+        """True while the zoom or pan tool of the toolbar is active (clicks belong to the tool)."""
+        return bool(self.toolbar is not None and str(getattr(self.toolbar, "mode", "")))
 
 
 # 9-band colour scale from blue (min) to red (max), as the ANSYS contour plots of main_CW.m

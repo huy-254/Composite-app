@@ -10,7 +10,8 @@ from ..widgets import Banner, fmt
 from .base import Panel
 from .solution import SolvePanel
 
-SF_CAP = 10.0   # safety factors above this are drawn at the top of the plot
+SF_CAP = 10.0
+GROUP_COLORS = ["#2563EB", "#EA580C", "#059669", "#7C3AED", "#0891B2", "#DB2777"]  # strength.GROUPS   # safety factors above this are drawn at the top of the plot
 
 
 def _sf(f):
@@ -30,8 +31,25 @@ class SafetyFactorPanel(SolvePanel):
         nb.grid(row=2, column=0, columnspan=2, sticky="nsew")
         self.body.rowconfigure(2, weight=1)
         self.body.columnconfigure(0, weight=1)
-        self.plot = PlotArea(nb, figsize=(10, 4.6))
-        nb.add(self.plot, text="Tsai-Hill safety factor")
+        th = ttk.Frame(nb)
+        nb.add(th, text="Tsai-Hill safety factor")
+        side = ttk.Frame(th, padding=(10, 6, 6, 6))
+        side.pack(side="right", fill="y")
+        self.plot = PlotArea(th, figsize=(9, 4.6))
+        self.plot.pack(side="left", fill="both", expand=True)
+        ttk.Label(side, text="Show", style="Section.TLabel").pack(anchor="w", pady=(0, 4))
+        self.shown = []
+        for i, (name, _) in enumerate(strength.GROUPS):
+            v = tk.BooleanVar(value=True)
+            row = ttk.Frame(side)
+            row.pack(anchor="w", pady=1)
+            tk.Label(row, text="━━", fg=GROUP_COLORS[i], bg=theme.BG).pack(side="left")
+            ttk.Checkbutton(row, text=name, variable=v, command=self._replot).pack(side="left", padx=(2, 0))
+            self.shown.append(v)
+        self.sel_info = ttk.Label(side, text="Click a curve to select\na section.", justify="left",
+                                  style="Muted.TLabel")
+        self.sel_info.pack(anchor="w", pady=(16, 0))
+        self.selected = None          # (station index, check index) picked on the plot
         self.plot_b = PlotArea(nb, figsize=(10, 4.6))
         nb.add(self.plot_b, text="Buckling")
         self.plot_v = PlotArea(nb, figsize=(10, 4.6))
@@ -46,8 +64,9 @@ class SafetyFactorPanel(SolvePanel):
             self.table.column(key, width=width, anchor="w" if key == "check" else "e")
         self.table.pack(fill="both", expand=True)
         self.table.bind("<Double-1>", self._table_open)
-        ttk.Label(self.body, text="Click a point on the Tsai-Hill plot, or double-click a table row, to open the "
-                                  "ply-by-ply detail of that section.", style="Muted.TLabel").grid(
+        ttk.Label(self.body, text="Click a curve to select a section, then press Open Ply Detail (or double-click a table "
+                                  "row). Without a selection the critical ply is opened.",
+                  style="Muted.TLabel").grid(
             row=3, column=0, sticky="w", pady=(4, 0))
         self._show()
 
@@ -86,27 +105,45 @@ class SafetyFactorPanel(SolvePanel):
         self._plots(res)
 
     def _plots(self, res):
+        self._plot_th(res)
+        self._plot_others(res)
+
+    def _plot_th(self, res):
         y = [r["y"] for r in res]
+        self.curves = {}
         fig = self.plot.figure
         if fig is not None:
             fig.clear()
             ax = fig.add_subplot()
             for i, (name, idx) in enumerate(strength.GROUPS):
+                if not self.shown[i].get():
+                    continue
                 vals = [min(SF_CAP, min((_sf(r["f"][k]) for k in idx if r["f"][k] > 0), default=SF_CAP))
                         for r in res]
-                ax.plot(y, vals, color=COLORS[i % len(COLORS)], lw=1.6, label=name, picker=5)
+                self.curves[i] = vals
+                ax.plot(y, vals, color=GROUP_COLORS[i], lw=1.6, label=name)
             ax.axhline(1.0, color="#DC2626", ls="--", lw=1)
             ax.text(y[-1], 1.03, "SF = 1", color="#B91C1C", ha="right", va="bottom", fontsize=9)
             r, k = self.crit
-            ax.plot([r["y"]], [_sf(r["f"][k])], "o", mfc="none", mec="#111827", ms=12, mew=2)
-            ax.set_ylim(0, min(SF_CAP, 1.1 * max(3.0, max(l.get_ydata().max() for l in ax.lines if len(l.get_ydata()) > 2))))
+            ax.plot([r["y"]], [_sf(r["f"][k])], "o", mfc="none", mec="#111827", ms=12, mew=2, label="minimum")
+            if self.selected is not None:
+                si, sk = self.selected
+                ax.plot([res[si]["y"]], [min(SF_CAP, _sf(res[si]["f"][sk]))], "D", color="#111827", ms=7,
+                        label="selected")
+            top = max([max(v) for v in self.curves.values()] + [3.0])
+            ax.set_ylim(0, min(SF_CAP, 1.1 * top))
             ax.set_xlabel("span y (m)")
             ax.set_ylabel("minimum safety factor 1/f")
             ax.set_title("Tsai-Hill safety factor of each part (lowest ply)", fontsize=10)
             ax.grid(True, color="#E5E7EB")
             ax.legend(fontsize=8, frameon=False, ncol=3)
-            fig.canvas.mpl_connect("button_press_event", self._click)
+            if not getattr(self, "_connected", False):
+                fig.canvas.mpl_connect("button_press_event", self._click)
+                self._connected = True
             self.plot.draw()
+
+    def _plot_others(self, res):
+        y = [r["y"] for r in res]
         fig = self.plot_b.figure
         if fig is not None:
             fig.clear()
@@ -143,15 +180,28 @@ class SafetyFactorPanel(SolvePanel):
             a2.set_xlabel("span y (m)")
             self.plot_v.draw()
 
-    def _click(self, event):
+    def _replot(self):
         res = self._res()
-        if not res or event.xdata is None or event.inaxes is None:
+        if res:
+            self._plot_th(res)
+
+    def _click(self, event):
+        """Select the point of the nearest shown curve (does not leave this page)."""
+        res = self._res()
+        if not res or event.xdata is None or event.inaxes is None or event.button != 1 or self.plot.navigating():
+            return
+        if not self.curves:
             return
         i = min(range(len(res)), key=lambda j: abs(res[j]["y"] - event.xdata))
+        g = min(self.curves, key=lambda gi: abs(self.curves[gi][i] - event.ydata))
         r = res[i]
-        k = max(range(len(r["f"])), key=lambda j: r["f"][j])
-        self.app.detail_target = (i, k)
-        self.app.select("plydetail")
+        idx = strength.GROUPS[g][1]
+        k = max(idx, key=lambda j: r["f"][j])
+        self.selected = (i, k)
+        sf = _sf(r["f"][k])
+        self.sel_info.configure(text=f"Selected:\n{strength.CHECKS[k][0]}\ny = {r['y']:.2f} m\n"
+                                     f"SF = {fmt(sf, 4)}, ply {r['ply'][k]}", style="TLabel")
+        self._plot_th(res)
 
     def _table_open(self, _event):
         sel = self.table.selection()
@@ -165,8 +215,11 @@ class SafetyFactorPanel(SolvePanel):
     def _open_detail(self):
         res = self._res()
         if res:
-            r, k = self.crit
-            self.app.detail_target = (res.index(r), k)
+            if self.selected is not None:
+                self.app.detail_target = self.selected
+            else:
+                r, k = self.crit
+                self.app.detail_target = (res.index(r), k)
         self.app.select("plydetail")
 
     def default_explanation(self):
