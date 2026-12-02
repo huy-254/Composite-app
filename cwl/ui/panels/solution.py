@@ -7,7 +7,7 @@ from tkinter import filedialog, messagebox, ttk
 from ... import beam, solvers, wing
 from ...explanations import beam_explanation, modal_explanation, static_explanation
 from .. import theme
-from ..plots import COLORS, HAVE_MPL, PlotArea, wing_surface
+from ..plots import COLORS, HAVE_MPL, PlotArea, Wing3D
 from ..widgets import Banner, FormGrid, fmt
 from .base import Panel
 
@@ -16,40 +16,6 @@ THEORY_LABEL = {"eb": "Euler-Bernoulli", "timo": "Timoshenko"}
 
 
 # ---------------------------------------------------------------- helpers
-def full_geometry(rows):
-    """y, x_LE, x_TE, x_EA (m) of the full wing from half-wing section rows."""
-    right = [(r["y"], r["x_LE"], r["x_LE"] - r["c"], r["x_LE"] - r["x_E"] * r["c"]) for r in rows]
-    left = [(-y, a, b, c) for y, a, b, c in reversed(right[1:])]
-    full = left + right
-    return [list(t) for t in zip(*full)]
-
-
-def deformed(rows, dofs, scale=1.0):
-    """Deformed LE/TE coordinates of the full wing; dofs = full-wing list of (w, phi, u)."""
-    full_rows = list(reversed(rows[1:])) + rows
-    y, xle0, xte0, xea = full_geometry(rows)
-    xle, xte, zle, zte, uxle, uxte, uzle, uzte = [], [], [], [], [], [], [], []
-    for r, (w, ph, u), x0 in zip(full_rows, dofs, xea):
-        w, ph, u = w * scale, ph * scale, u * scale
-        d_le, d_te = r["x_E"] * r["c"], -(1 - r["x_E"]) * r["c"]
-        xle.append(x0 + u + d_le * math.cos(ph))
-        xte.append(x0 + u + d_te * math.cos(ph))
-        zle.append(w + d_le * math.sin(ph))
-        zte.append(w + d_te * math.sin(ph))
-    return y, xle0, xte0, xle, xte, zle, zte
-
-
-def edge_components(rows, dofs):
-    """True-scale displacement components (ux, uz) of LE and TE for the full wing."""
-    full_rows = list(reversed(rows[1:])) + rows
-    out = []
-    for r, (w, ph, u) in zip(full_rows, dofs):
-        d_le, d_te = r["x_E"] * r["c"], -(1 - r["x_E"]) * r["c"]
-        out.append((u + d_le * (math.cos(ph) - 1), w + d_le * math.sin(ph),
-                    u + d_te * (math.cos(ph) - 1), w + d_te * math.sin(ph)))
-    return out
-
-
 def static_dofs(nodes):
     right = [(n["w"], n["phi"], n["u"]) for n in nodes]
     return list(reversed(right[1:])) + right
@@ -428,7 +394,12 @@ class FrequenciesPanel(SolvePanel):
 
 # ---------------------------------------------------------------- Modal: mode shapes
 class ModeShapesPanel(Panel):
-    FRAMES = 20
+    """Animated mode shape of the full wing (real airfoil, true proportions).
+
+    Every frame is rendered once into an image and then replayed, so the animation is smooth
+    even though one 3D rendering takes a few tenths of a second."""
+    FRAMES = 24          # frames per period; sin() repeats, so only 13 different images are rendered
+    DELAY = 45           # ms between frames
 
     def __init__(self, parent, app):
         super().__init__(parent, app, "6  Solution › Modal Analysis › Mode Shapes")
@@ -436,6 +407,7 @@ class ModeShapesPanel(Panel):
         top = ttk.Frame(self.body)
         top.pack(fill="x", pady=(0, 6))
         self.msg = ttk.Label(self.body, text="", style="Warn.TLabel")
+        self._job = self._resize_job = None
         if not res or self.project.modal_status() == "not calculated":
             self.msg.configure(text="Solve the modal analysis first (Modal Analysis › Frequencies › ▶ Solve).")
             self.msg.pack(anchor="w")
@@ -461,29 +433,59 @@ class ModeShapesPanel(Panel):
         self.title.pack(side="left", padx=12)
         self.play_btn = ttk.Button(top, text="❚❚ Pause", command=self._toggle)
         self.play_btn.pack(side="right")
-        for text, view in (("Iso", (30, -55)), ("Front", (0, -90)), ("Top", (90, -90)), ("Side", (0, 0))):
-            ttk.Button(top, text=text, style="Small.TButton", command=lambda v=view: self._view(v)).pack(
-                side="right", padx=2)
-        self.plot = PlotArea(self.body, figsize=(10, 5))
-        self.plot.pack(fill="both", expand=True)
+        self.VIEWS = {"Iso": (28, -60), "Front": (0, -90), "Top": (90, -90), "Side": (0, 0)}
+        self.view_name = tk.StringVar(value="Iso")
+        vc = ttk.Combobox(top, textvariable=self.view_name, values=list(self.VIEWS), width=6, state="readonly")
+        vc.pack(side="right", padx=(0, 10))
+        vc.bind("<<ComboboxSelected>>", lambda e: self._view(self.VIEWS[self.view_name.get()]))
+        ttk.Label(top, text="View").pack(side="right", padx=4)
+        if not HAVE_MPL:
+            ttk.Label(self.body, text="Plots need matplotlib.", style="Error.TLabel").pack(anchor="w")
+            self.res = None
+            return
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
+        self.fig = Figure(dpi=90)
+        self.agg = FigureCanvasAgg(self.fig)
+        self.screen = tk.Label(self.body, background="#FFFFFF", text="Preparing the animation…")
+        self.screen.pack(fill="both", expand=True)
+        self.screen.bind("<Configure>", self._resized)
+        self.geom = Wing3D(self.project.section["rows"], self.project.wing().airfoil)
         self.playing = True
-        self.frame = 0
-        self.view = (30, -55)
-        self._job = None
+        self.frame = self.FRAMES // 4          # start at the largest deflection
+        self.view = (28, -60)
+        self.cache = {}
+        self.size = None
         self._new_mode()
 
+    # ------------------------------------------------------------ controls
     def _view(self, v):
         self.view = v
-        self._render()
+        self.cache.clear()
+        self._show_frame()
 
     def _toggle(self):
         self.playing = not self.playing
         self.play_btn.configure(text="❚❚ Pause" if self.playing else "▶ Play")
-        if self.playing:
+        if self.playing and self._job is None:
             self._tick()
 
+    def _resized(self, event):
+        size = (event.width, event.height)
+        if size == self.size or event.width < 50 or event.height < 50:
+            return
+        if self._resize_job:
+            self.after_cancel(self._resize_job)
+        self._resize_job = self.after(150, lambda: self._set_size(size))
+
+    def _set_size(self, size):
+        self._resize_job = None
+        self.size = size
+        self.cache.clear()
+        self._show_frame()
+
     def _new_mode(self):
-        if self.res is None or self.plot.figure is None:
+        if self.res is None:
             return
         n = len(self.res[self.ths[0]])
         k = min(max(int(self.mode.get()) - 1, 0), n - 1)
@@ -494,54 +496,64 @@ class ModeShapesPanel(Panel):
         wmax = max(max(abs(w), abs(u)) for w, _, u in self.dofs) or 1.0
         pmax = max(abs(p) for _, p, _ in self.dofs) or 1.0
         self.scale = min(0.1 * span / wmax, math.radians(30) / pmax)
+        # fixed colour scale and axis limits for the whole period
+        import numpy as np
+        Xp, Zp, ux, uz = self.geom.shape(self.dofs, self.scale)
+        Xm, Zm, _, _ = self.geom.shape(self.dofs, -self.scale)
+        self.vmax = float(np.hypot(ux, uz).max()) or 1e-12
+        self.lims = self.geom.limits(np.concatenate([Xp, Xm]), np.concatenate([Zp, Zm]))
         self.title.configure(text=f"{m['f']:.3f} Hz  ·  {'symmetric' if m['symmetry'] == 'sym' else 'antisymmetric'}"
                                   f"  ·  {m['kind']}")
         self.explain([("h", f"Mode {k + 1}: {m['f']:.3f} Hz ({THEORY_LABEL[self.theory.get()]})"),
                       ("p", f"{'Symmetric' if m['symmetry'] == 'sym' else 'Antisymmetric'} mode. Kinetic energy: "
                             f"vertical bending {m['energy'][0] * 100:.0f} %, torsion {m['energy'][1] * 100:.0f} %, "
                             f"in-plane bending {m['energy'][2] * 100:.0f} %."),
-                      ("p", "The amplitude of a mode shape is arbitrary: it is scaled so that the largest "
-                            "displacement is 10 % of the half span (or the largest twist 30°). Colour = total "
-                            "displacement of the leading and trailing edges.")])
-        self.frame = 5  # start near the maximum
-        self._render()
+                      ("p", "The wing is drawn at its true proportions with the real airfoil. The amplitude of "
+                            "a mode shape is arbitrary: it is scaled so that the largest displacement is 10 % of "
+                            "the half span (or the largest twist 30°). Colour = total displacement.")])
+        self.cache.clear()
+        self._show_frame()
         if self.playing and self._job is None:
-            self._tick()
+            self._job = self.after(self.DELAY, self._tick)
 
-    def _render(self):
-        if self.res is None or self.plot.figure is None:
+    # ------------------------------------------------------------ rendering
+    def _image(self, s):
+        """Image of the wing at the phase value s = sin(2 pi t / T), rendered once and cached."""
+        key = round(s, 6)
+        if key in self.cache:
+            return self.cache[key]
+        import numpy as np
+        from PIL import Image, ImageTk
+        w, h = self.size
+        self.fig.set_size_inches(w / self.fig.dpi, h / self.fig.dpi)
+        X, Z, ux, uz = self.geom.shape(self.dofs, self.scale * s)
+        self.geom.draw(self.fig, X, Z, np.hypot(ux, uz), 0.0, self.vmax, "|u| (scaled)", view=self.view,
+                       axis=False, lims=self.lims, zoom=1.5)
+        self.agg.draw()
+        img = Image.frombuffer("RGBA", self.agg.get_width_height(), self.agg.buffer_rgba(), "raw", "RGBA", 0, 1)
+        photo = ImageTk.PhotoImage(img)
+        self.cache[key] = photo
+        return photo
+
+    def _show_frame(self):
+        if self.res is None or self.size is None or not self.winfo_exists():
             return
-        rows = self.project.section["rows"]
-        s = self.scale * math.sin(2 * math.pi * self.frame / self.FRAMES)
-        y, xl0, xt0, xle, xte, zle, zte = deformed(rows, self.dofs, s)
-        step = max(1, len(y) // 160)
-        sl = slice(None, None, step)
-        vals = [[math.hypot(a - b, z) for a, b, z in zip(xle[sl], xl0[sl], zle[sl])],
-                [math.hypot(a - b, z) for a, b, z in zip(xte[sl], xt0[sl], zte[sl])]]
-        fig = self.plot.figure
-        fig.clear()
-        ax = fig.add_subplot(projection="3d")
-        vmax = self.scale * max(max(abs(w), abs(u)) for w, _, u in self.dofs) * 1.4 + 1e-12
-        zmax = 0.13 * y[-1]
-        zle = [max(min(z, zmax), -zmax) for z in zle]
-        zte = [max(min(z, zmax), -zmax) for z in zte]
-        wing_surface(ax, y[sl], xle[sl], xte[sl], zle[sl], zte[sl], vals, vmin=0.0, vmax=vmax,
-                     ref=(y[sl], xl0[sl], xt0[sl]), label="|u| (scaled)", cbar_host=fig)
-        ax.view_init(*self.view)
-        ax.set_axis_off()
-        self.plot.draw()
+        photo = self._image(math.sin(2 * math.pi * self.frame / self.FRAMES))
+        self.screen.configure(image=photo, text="")
 
     def _tick(self):
         self._job = None
         if not self.playing or not self.winfo_exists():
             return
         self.frame = (self.frame + 1) % self.FRAMES
-        self._render()
-        self._job = self.after(90, self._tick)
+        self._show_frame()
+        self._job = self.after(self.DELAY, self._tick)
 
     def destroy(self):
-        if getattr(self, "_job", None):
-            self.after_cancel(self._job)
+        for job in (self._job, self._resize_job):
+            if job:
+                self.after_cancel(job)
+        self._job = self._resize_job = None
         super().destroy()
 
 
@@ -625,19 +637,20 @@ class StaticPanel(SolvePanel):
 
 
 class DeformationPanel(SolvePanel):
-    """Total or directional deformation of the full wing (3D contour + curve along the span)."""
+    """Total or directional (X, Y, Z) deformation of the full wing: 3D wing with the real airfoil
+    at true proportions, coloured by the displacement."""
+    TITLES = {"total": "Total Deformation", "X": "X Deformation (chordwise)", "Y": "Y Deformation (spanwise)",
+              "Z": "Z Deformation (vertical)"}
 
-    def __init__(self, parent, app, directional=False):
-        title = "Directional Deformation" if directional else "Total Deformation"
-        super().__init__(parent, app, f"6  Solution › Static Analysis › {title}")
-        self.directional = directional
+    def __init__(self, parent, app, direction="total"):
+        super().__init__(parent, app, f"6  Solution › Static Analysis › {self.TITLES[direction]}")
+        self.direction = direction
         self.add_action("▶ Solve", self.solve, accent=True)
         self.banner = Banner(self.body)
         self.banner.place_grid(row=0, column=0, sticky="ew", pady=(0, 6))
         top = ttk.Frame(self.body)
         top.grid(row=1, column=0, sticky="ew", pady=(0, 4))
         self.theory = tk.StringVar(value="timo")
-        self.direction = tk.StringVar(value="Z")
         self.scale = tk.StringVar(value="1")
         ths = [t for t in ("eb", "timo") if self.project.static and t in self.project.static]
         if ths:
@@ -645,11 +658,6 @@ class DeformationPanel(SolvePanel):
         for t in ths:
             ttk.Radiobutton(top, text=THEORY_LABEL[t], value=t, variable=self.theory, command=self._show).pack(
                 side="left", padx=4)
-        if directional:
-            ttk.Label(top, text="   Direction").pack(side="left")
-            for d, text in (("X", "X (chordwise)"), ("Y", "Y (spanwise)"), ("Z", "Z (vertical)")):
-                ttk.Radiobutton(top, text=text, value=d, variable=self.direction, command=self._show).pack(
-                    side="left", padx=4)
         ttk.Label(top, text="   Display scale ×").pack(side="left")
         cb = ttk.Combobox(top, textvariable=self.scale, values=["1", "2", "5", "10"], width=5, state="readonly")
         cb.pack(side="left")
@@ -660,6 +668,7 @@ class DeformationPanel(SolvePanel):
         self.plot.grid(row=3, column=0, sticky="nsew")
         self.body.rowconfigure(3, weight=1)
         self.body.columnconfigure(0, weight=1)
+        self.geom = None
         self._show()
 
     def solve(self):
@@ -671,6 +680,7 @@ class DeformationPanel(SolvePanel):
         self.app._show(self.app.current_node)
 
     def _show(self):
+        import numpy as np
         self.status_banner(self.project.static_status(), "Static analysis")
         res = self.project.static
         fig = self.plot.figure
@@ -678,48 +688,28 @@ class DeformationPanel(SolvePanel):
             return
         t = self.theory.get() if self.theory.get() in res else [k for k in ("eb", "timo") if k in res][0]
         rows = self.project.section["rows"]
+        if self.geom is None:
+            self.geom = Wing3D(rows, self.project.wing().airfoil)
         dofs = static_dofs(res[t])
-        comps = edge_components(rows, dofs)
-        y = full_geometry(rows)[0]
-        if self.directional:
-            d = self.direction.get()
-            if d == "X":
-                le, te = [c[0] for c in comps], [c[2] for c in comps]
-            elif d == "Z":
-                le, te = [c[1] for c in comps], [c[3] for c in comps]
-            else:
-                le, te = [0.0] * len(comps), [0.0] * len(comps)
-            label = f"u_{d.lower()} (m)"
+        _, _, ux, uz = self.geom.shape(dofs, 1.0)                 # true displacements
+        d = self.direction
+        if d == "X":
+            V, label = ux, "u_x (m)"
+        elif d == "Z":
+            V, label = uz, "u_z (m)"
+        elif d == "Y":
+            V, label = np.zeros_like(ux), "u_y (m)"
         else:
-            le = [math.hypot(c[0], c[1]) for c in comps]
-            te = [math.hypot(c[2], c[3]) for c in comps]
-            label = "|u| (m)"
-        allv = le + te
-        imax = max(range(len(allv)), key=lambda i: abs(allv[i]))
-        where = "leading edge" if imax < len(le) else "trailing edge"
-        self.summary.configure(text=f"{THEORY_LABEL[t]}:  max {label.split()[0]} = {allv[imax]:.5g} m at "
-                                    f"y = ±{abs(y[imax % len(le)]):.3g} m ({where});  min = {min(allv):.5g} m" +
-                                    ("   ·   the beam model has no axial (spanwise) displacement"
-                                     if self.directional and self.direction.get() == "Y" else ""))
-        k = float(self.scale.get())
-        _, xl0, xt0, xle, xte, zle, zte = deformed(rows, dofs, k)
-        step = max(1, len(y) // 200)
-        sl = slice(None, None, step)
-        fig.clear()
-        gs = fig.add_gridspec(1, 2, width_ratios=[2.2, 1])
-        ax = fig.add_subplot(gs[0, 0], projection="3d")
-        wing_surface(ax, y[sl], xle[sl], xte[sl], zle[sl], zte[sl], [le[sl], te[sl]], ref=(y[sl], xl0[sl], xt0[sl]),
-                     label=label, cbar_host=fig)
-        ax.view_init(25, -55)
-        ax.set_title(("Directional deformation " + self.direction.get()) if self.directional else
-                     "Total deformation", fontsize=10)
-        ax2 = fig.add_subplot(gs[0, 1])
-        ax2.plot(y, le, color=COLORS[0], label="leading edge")
-        ax2.plot(y, te, color=COLORS[1], ls="--", label="trailing edge")
-        ax2.set_xlabel("span y (m)")
-        ax2.set_title(label, fontsize=10)
-        ax2.grid(True, color="#E5E7EB")
-        ax2.legend(fontsize=8, frameon=False)
+            V, label = np.hypot(ux, uz), "|u| (m)"
+        i, j = np.unravel_index(np.argmax(np.abs(V)), V.shape)
+        self.summary.configure(text=f"{THEORY_LABEL[t]}:  largest {label.split()[0]} = {V[i, j]:.5g} m at "
+                                    f"y = ±{abs(self.geom.y[j]):.3g} m;  range {V.min():.4g} … {V.max():.4g} m" +
+                                    ("   ·   the beam model has no axial (spanwise) displacement" if d == "Y" else ""))
+        X, Z, _, _ = self.geom.shape(dofs, float(self.scale.get()))
+        vmin, vmax = float(V.min()), float(V.max())
+        ax = self.geom.draw(fig, X, Z, V, vmin, vmax, label, view=(22, -60), axis=True)
+        ax.set_title(self.TITLES[d] + (f"   (displacements × {self.scale.get()})" if self.scale.get() != "1" else ""),
+                     fontsize=10)
         self.plot.draw()
 
     def default_explanation(self):

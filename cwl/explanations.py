@@ -203,5 +203,8 @@ def static_explanation():
                   "At each station the shear force and the torque about the shear centre of all loads outboard "
                   "are computed; their changes between stations are applied as nodal forces and moments:"),
             ("f", "K·d = F"),
-            ("p", "Deformation of the leading and trailing edges (d = distance from the elastic axis):"),
-            ("f", "u_z = w + d·sin φ,    u_x = u + d·(cos φ − 1),    |u| = √(u_x² + u_z²)")]
+            ("p", "Every section turns by the twist φ about its shear centre and moves by w (vertical) and u "
+                  "(chordwise). A point of the airfoil at (d_x, d_z) from the shear centre moves by:"),
+            ("f", "u_x = u + d_x·(cos φ − 1) − d_z·sin φ\nu_z = w + d_x·sin φ + d_z·(cos φ − 1)\n"
+                  "|u| = √(u_x² + u_z²)"),
+            ("p", "The wing is drawn with its real airfoil at true proportions (display scale × 1).")]

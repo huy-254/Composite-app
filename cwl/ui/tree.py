@@ -3,7 +3,7 @@
 Node ids:
     materials, ply:<id>, laminates, lam:<id>, geometry, airfoil, ribs,
     structure, section, viewer, beam, solution, loads, modal, freq, modes,
-    static, total, dir, sf, plydetail
+    static, total, dir_x, dir_y, dir_z, sf, plydetail
 """
 import base64
 import tkinter as tk
@@ -29,7 +29,9 @@ FIXED_NODES = [
     ("modes", "modal", "Mode Shapes", "result"),
     ("static", "solution", "Static Analysis", "static"),
     ("total", "static", "Total Deformation", "result"),
-    ("dir", "static", "Directional Deformation", "result"),
+    ("dir_x", "static", "X Deformation", "result"),
+    ("dir_y", "static", "Y Deformation", "result"),
+    ("dir_z", "static", "Z Deformation", "result"),
     ("sf", "static", "Safety Factor", "safety"),
     ("plydetail", "sf", "Ply Detail", "plydetail"),
 ]

@@ -22,7 +22,7 @@ QUICK_GUIDE = [
           "Section Viewer shows the cross-section at any y."),
     ("p", "5. Beam Model: Euler-Bernoulli, Timoshenko or both."),
     ("p", "6. Solution: set the Loads, then ▶ Solve all. Frequencies and Mode Shapes (animated), Static Analysis, "
-          "Total / Directional Deformation, Safety Factor and Ply Detail."),
+          "Total / X / Y / Z Deformation, Safety Factor and Ply Detail."),
     ("p", "✓ in the tree = results up to date; ⟳ = an input changed, solve again. Save with Ctrl+S."),
 ]
 

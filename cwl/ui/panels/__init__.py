@@ -31,8 +31,8 @@ def panel_for(node, parent, app):
             return LaminatePanel(parent, app, lam)
     if node == "modal":
         return FrequenciesPanel(parent, app, "6  Solution › Modal Analysis")
-    if node == "dir":
-        return DeformationPanel(parent, app, directional=True)
+    if node in ("dir_x", "dir_y", "dir_z"):
+        return DeformationPanel(parent, app, direction=node[-1].upper())
     if node in SIMPLE:
         return SIMPLE[node](parent, app)
     return PlannedPanel(parent, app, node)
