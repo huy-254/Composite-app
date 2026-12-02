@@ -16,11 +16,13 @@ class Panel(ttk.Frame):
         self.app = app
         header = ttk.Frame(self, padding=(16, 10, 16, 8))
         header.pack(fill="x")
+        self.header = header
         self.title_label = ttk.Label(header, text=title, style="Header.TLabel")
         self.title_label.pack(side="left")
         self.actions = ttk.Frame(header)
         self.actions.pack(side="right")
-        ttk.Separator(self, orient="horizontal").pack(fill="x")
+        self.header_line = ttk.Separator(self, orient="horizontal")
+        self.header_line.pack(fill="x")
         if scroll:
             sf = ScrollFrame(self)
             sf.pack(fill="both", expand=True)

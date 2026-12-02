@@ -20,6 +20,9 @@ Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Expla
   (EA, EI, EI_z, EI_xz, GJ, κGA, m, Im, tâm cắt, trọng tâm theo sải, biểu đồ + bảng,
   xuất equivalent_beam_full_wing.txt, so sánh với file MATLAB); Section Viewer
   (mặt cắt vẽ đúng tỷ lệ, phóng to bằng con lăn chuột, chọn vị trí trên hình chiếu bằng).
+- Airfoil: NACA 4 chữ số, NACA 5 chữ số (thường và reflex), Joukowski; bấm để xem trước,
+  nút Choose this airfoil để chọn.
+- Materials: tạo lớp mới trong cửa sổ riêng (Apply = tính và thêm, OK = thêm và đóng, Cancel).
   Kết quả khớp file equivalent_beam_full_wing.txt của MATLAB (801 mặt cắt, 15 cột).
 Đã làm (G3):
 - 5 Beam Model: dầm Euler-Bernoulli / Timoshenko / cả hai, số mode.

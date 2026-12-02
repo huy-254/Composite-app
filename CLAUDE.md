@@ -8,10 +8,12 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - G1–G5 xong, trên nhánh `claude/tender-cannon-vx8vi3` (chưa gộp vào `main`, chưa có pull request).
 - GitHub Actions `.github/workflows/build-windows.yml` build bộ cài Windows mỗi lần push
   (artifact `CompositeWingLab-windows`); publish một Release trên GitHub → workflow gắn file zip vào Release. Phiên Claude không tạo được Release (bị chặn), người dùng tự tạo trên web.
-- Kiểm thử: `python -m unittest discover tests` (39 test). Selftest: `python app.py --selftest`.
+- Kiểm thử: `python -m unittest discover tests` (40 test). Selftest: `python app.py --selftest`.
 - 02/12/2026: đợt cải tiến giao diện theo phản hồi chạy thử (ẩn cửa sổ console khi gọi Fortran, Section Viewer
   vẽ đúng hình học + chọn vị trí trên hình chiếu bằng, cánh 3D có profile thật/đúng tỷ lệ, X/Y/Z Deformation,
-  Safety Factor tick chọn đường) và tăng mũ dầm trước vùng 2.
+  Safety Factor tick chọn đường) và tăng mũ dầm trước vùng 2. Đợt 2: X/Y/Z Deformation chỉ biến dạng theo phương đó,
+  đồ thị chỉ vẽ khi khung có kích thước thật, dải thông báo cố định, profile NACA 5 số/reflex/Joukowski + nút
+  Choose this airfoil, giải thích riêng A/B/D, tạo lớp trong cửa sổ PlyDialog (OK/Apply/Cancel).
 
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
 - Kết cấu cánh cố định theo `cross_section_analysis_CW.m` / `main_CW.m` (3 vùng, chỉ xem).
@@ -41,6 +43,8 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - Vỏ vùng 2 gần y = 1.76 m còn SF < 1: chờ người dùng quyết định có gia cường vỏ không.
 - Release v1.0: người dùng tự tạo trên GitHub (đã hướng dẫn). Pull request gộp vào `main`: chưa hỏi lại.
 - Thử bộ cài với học viên ở phòng thí nghiệm.
+- Chuyển trang còn chưa mượt: đã gợi ý hướng (giữ panel đã dựng, vẽ đồ thị sau khi hiện trang); chờ người dùng.
+- Người dùng từ chối mở host m-selig.ae.illinois.edu: profile chỉ gồm các họ tính bằng công thức.
 
 ## Lưu ý kỹ thuật
 - Fortran không phân biệt hoa thường: tránh trùng tên biến (đã gặp REINF/reinf, A/a, q/Q, S/s).

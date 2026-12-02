@@ -27,8 +27,6 @@ QUICK_GUIDE = [
 ]
 
 FILETYPES = [("Composite Wing Lab project", "*" + model.FILE_EXTENSION), ("All files", "*.*")]
-NEW_PLY_NAMES = {"fiber_matrix": "UD ply", "woven": "Woven ply", "manual": "Ply", "core": "Foam core",
-                 "library": "Library ply"}
 
 
 class MainWindow:
@@ -267,15 +265,9 @@ class MainWindow:
         self.status.configure(text=text)
 
     def new_ply(self, kind):
-        ply = model.Ply(NEW_PLY_NAMES[kind], kind)
-        if kind == "woven":
-            base = next((p for p in self.project.plies if p.kind == "fiber_matrix"), None)
-            if base is not None:
-                ply.inputs.update(base=base.id, rho_f=base.inputs.get("rho_f", ""), vf=base.inputs.get("vf", ""))
-        self.project.add_ply(ply)
-        self.mark_dirty()
-        self.refresh_tree()
-        self.select(f"ply:{ply.id}")
+        """Open the window that creates a ply of this kind (the main window stays as it is)."""
+        from .panels.materials import PlyDialog
+        PlyDialog(self, kind)
 
     def new_laminate(self):
         lam = self.project.add_laminate(model.Laminate("Laminate"))
@@ -287,8 +279,8 @@ class MainWindow:
         menu = tk.Menu(self.root, tearoff=0)
         if node == "materials":
             sub = tk.Menu(menu, tearoff=0)
-            for kind, label in (("fiber_matrix", "Fiber & matrix"), ("woven", "Woven"), ("manual", "Manual"),
-                                ("core", "Core (foam)"), ("library", "From library")):
+            from .panels.materials import NEW_PLY_BUTTONS
+            for kind, label in NEW_PLY_BUTTONS:
                 sub.add_command(label=label, command=lambda k=kind: self.new_ply(k))
             menu.add_cascade(label="New ply", menu=sub)
         elif node == "laminates":

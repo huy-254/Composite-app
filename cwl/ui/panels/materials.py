@@ -5,6 +5,7 @@ from tkinter import ttk
 from ... import model, solvers
 from ...expr import try_eval
 from ...explanations import fiber_matrix_explanation, woven_explanation
+from .. import theme
 from ..widgets import Banner, FormGrid, fmt
 from .base import Panel
 
@@ -12,8 +13,14 @@ SHORT_DESC = {"E1c": "fiber dir.", "E2c": "transverse", "G12c": "shear", "nju12_
               "sLc_tens": "long. tens.", "sLc_compr": "long. comp.", "sTc_tens": "trans. tens.",
               "sTc_compr": "trans. comp.", "sLTc": "shear", "rho_c": "density"}
 
-NEW_PLY_BUTTONS = [("fiber_matrix", "Fiber & matrix"), ("woven", "Woven"), ("manual", "Manual"),
-                   ("core", "Core (foam)"), ("library", "From library")]
+# "…" = the button opens a window
+NEW_PLY_BUTTONS = [("fiber_matrix", "Fiber and matrix…"), ("woven", "Woven…"), ("manual", "Manual…"),
+                   ("core", "Core (foam)…"), ("library", "From library…")]
+NEW_PLY_NAMES = {"fiber_matrix": "UD ply", "woven": "Woven ply", "manual": "Ply", "core": "Foam core",
+                 "library": "Library ply"}
+DIALOG_TITLES = {"fiber_matrix": "Create Ply from Fiber and Matrix", "woven": "Create Woven Ply",
+                 "manual": "Create Ply from Properties", "core": "Create Core Material",
+                 "library": "Create Ply from Library"}
 
 
 class MaterialsPanel(Panel):
@@ -55,8 +62,9 @@ class MaterialsPanel(Panel):
 
     def default_explanation(self):
         return [("h", "Plies"),
-                ("p", "A ply (lamina) is one layer of composite. Create plies in one of five ways:"),
-                ("p", "•  Fiber & matrix — properties from the fiber and matrix by micromechanics."),
+                ("p", "A ply (lamina) is one layer of composite. Create plies in one of five ways (each "
+                      "opens a window: Apply adds the ply, OK adds it and closes the window):"),
+                ("p", "•  Fiber and matrix — properties from the fiber and matrix by micromechanics."),
                 ("p", "•  Woven — a balanced 0/90 fabric built from two UD layers of an existing ply."),
                 ("p", "•  Manual — type the ply properties directly."),
                 ("p", "•  Core (foam) — an isotropic core material: E1 = E2 = E."),
@@ -64,10 +72,18 @@ class MaterialsPanel(Panel):
 
 
 class PlyPanel(Panel):
-    def __init__(self, parent, app, ply):
+    """Editor of one ply. With draft=True it is the body of a PlyDialog: the ply is not in the project
+    until the dialog's Apply / OK, so the model tree and the project are not touched before that."""
+
+    def __init__(self, parent, app, ply, draft=False):
         super().__init__(parent, app, f"1  Materials › {ply.name}", scroll=True)
         self.ply = ply
-        self.calc_button = self.add_action("Calculate", self.calculate, accent=True)
+        self.draft = draft
+        if draft:
+            self.header.pack_forget()
+            self.header_line.pack_forget()
+        else:
+            self.calc_button = self.add_action("Calculate", self.calculate, accent=True)
         self.vars = {}
 
         self.banner = Banner(self.body)
@@ -108,12 +124,20 @@ class PlyPanel(Panel):
         var.trace_add("write", lambda *_: self._changed(key, var.get(), setter))
         return var
 
+    def _live(self):
+        """True when the ply belongs to the project (always, except in a dialog before Apply)."""
+        return any(p is self.ply for p in self.project.plies)
+
+    def _dirty(self):
+        if self._live():
+            self.app.mark_dirty()
+
     def _changed(self, key, value, setter):
         if setter:
             setter(value)
         else:
             self.ply.inputs[key] = value
-        self.app.mark_dirty()
+        self._dirty()
         self._refresh_status()
 
     def _set_name(self, value):
@@ -121,7 +145,8 @@ class PlyPanel(Panel):
         if name:
             self.ply.name = name
             self.title_label.configure(text=f"1  Materials › {name}")
-            self.app.rename_tree_item(f"ply:{self.ply.id}", name)
+            if self._live():
+                self.app.rename_tree_item(f"ply:{self.ply.id}", name)
 
     def _set_thickness(self, value):
         self.ply.thickness = value
@@ -170,7 +195,7 @@ class PlyPanel(Panel):
             for key in ("rho_f", "vf"):
                 if not self.vars[key].get().strip():
                     self.vars[key].set(base.inputs.get(key, ""))
-        self.app.mark_dirty()
+        self._dirty()
         self._refresh_status()
 
     def _build_manual(self, parent):
@@ -205,7 +230,7 @@ class PlyPanel(Panel):
     def _choose_library(self):
         self.ply.inputs["material"] = self.lib_var.get()
         self._show_library_desc()
-        self.app.mark_dirty()
+        self._dirty()
         self._refresh_status()
 
     def _show_library_desc(self):
@@ -239,13 +264,16 @@ class PlyPanel(Panel):
 
     def _refresh_status(self):
         status = self.ply.status()
-        if status == "not calculated":
+        if self.draft and not self._live():
+            self.banner.show("Fill in the inputs, then press Apply (adds the ply) or OK (adds it and closes).")
+        elif status == "not calculated":
             self.banner.show("Not calculated yet — fill in the inputs and press Calculate.")
         elif status == "inputs changed":
             self.banner.show("Inputs changed since the last calculation — press Calculate to update the results.")
         else:
             self.banner.hide()
-        self.app.refresh_tree_item(f"ply:{self.ply.id}")
+        if self._live():
+            self.app.refresh_tree_item(f"ply:{self.ply.id}")
 
     def calculate(self):
         try:
@@ -253,12 +281,17 @@ class PlyPanel(Panel):
         except (model.InputError, solvers.SolverError) as e:
             self.banner.show(str(e), "error")
             self.app.set_status(f"Ply '{self.ply.name}': {e}")
-            return
+            return False
+        if self.draft:
+            self._refresh()
+            self.explain(self.explain_prop("E1c"))
+            return True
         self._refresh()
         self.app.mark_dirty()
         self.app.refresh_tree()
         self.app.set_status(f"Ply '{self.ply.name}' calculated.")
         self.explain(self.explain_prop("E1c"))
+        return True
 
     # ---------- explanations ----------
     def default_explanation(self):
@@ -292,3 +325,65 @@ class PlyPanel(Panel):
             return head + [("p", f"Reference value of '{self.ply.inputs.get('material', '')}' from the "
                                  "material library."), ("p", mat.get("description", "") if mat else "")]
         return head + [("p", "Entered directly in the form.")]
+
+
+class PlyDialog(tk.Toplevel):
+    """Window that creates a new ply: Apply computes it and adds it to the project, OK does the same
+    and closes the window, Cancel closes it without adding anything (a ply added by an earlier Apply
+    stays). After the first Apply, further Applies update the same ply."""
+
+    def __init__(self, app, kind):
+        super().__init__(app.root)
+        self.app = app
+        self.title(DIALOG_TITLES[kind])
+        self.transient(app.root)
+        self.configure(background=theme.BG)
+        ply = model.Ply(NEW_PLY_NAMES[kind], kind)
+        if kind == "woven":
+            base = next((p for p in app.project.plies if p.kind == "fiber_matrix"), None)
+            if base is not None:
+                ply.inputs.update(base=base.id, rho_f=base.inputs.get("rho_f", ""), vf=base.inputs.get("vf", ""))
+        ply.name = app.project.unique_name(ply.name, app.project.plies)
+        self.ply = ply
+        bar = ttk.Frame(self, padding=(16, 10))
+        bar.pack(side="bottom", fill="x")
+        ttk.Separator(self, orient="horizontal").pack(side="bottom", fill="x")
+        for text, cmd, accent in (("Cancel", self.cancel, False), ("Apply", self.apply, False),
+                                  ("OK", self.ok, True)):
+            ttk.Button(bar, text=text, command=cmd, width=10,
+                       style="Accent.TButton" if accent else "TButton").pack(side="right", padx=(8, 0))
+        self.panel = PlyPanel(self, app, ply, draft=True)
+        self.panel.pack(fill="both", expand=True)
+        self.panel.on_shown()
+        self.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.bind("<Escape>", lambda e: self.cancel())
+        w, h = 940, 640
+        x = app.root.winfo_rootx() + max(0, (app.root.winfo_width() - w) // 2)
+        y = app.root.winfo_rooty() + max(0, (app.root.winfo_height() - h) // 3)
+        self.geometry(f"{w}x{h}+{x}+{y}")
+        self.minsize(700, 450)
+        self.grab_set()
+        self.focus_set()
+
+    def apply(self):
+        if not self.panel.calculate():
+            return False
+        prj = self.app.project
+        if not any(p is self.ply for p in prj.plies):
+            prj.add_ply(self.ply)
+            self.app.set_status(f"Ply '{self.ply.name}' added.")
+        else:
+            self.app.set_status(f"Ply '{self.ply.name}' updated.")
+        self.panel._refresh_status()
+        self.app.mark_dirty()
+        self.app.refresh_tree()
+        if self.app.current_node in ("materials", f"ply:{self.ply.id}"):
+            self.app._show(self.app.current_node)     # the ply table shows the new ply
+        return True
+
+    def ok(self):
+        if self.apply():
+            self.destroy()
+
+    def cancel(self):
+        self.destroy()
