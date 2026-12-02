@@ -18,21 +18,22 @@ Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Expla
   + profile cánh mẫu, có hình xem trước), Ribs (vị trí gân).
 - 4 Structure Details: bảng xếp lớp cố định của cánh mẫu; Section Analysis
   (EA, EI, EI_z, EI_xz, GJ, κGA, m, Im, tâm cắt, trọng tâm theo sải, biểu đồ + bảng,
-  xuất equivalent_beam_full_wing.txt, so sánh với file MATLAB); Section Viewer.
+  xuất equivalent_beam_full_wing.txt, so sánh với file MATLAB); Section Viewer
+  (mặt cắt vẽ đúng tỷ lệ, phóng to bằng con lăn chuột, chọn vị trí trên hình chiếu bằng).
   Kết quả khớp file equivalent_beam_full_wing.txt của MATLAB (801 mặt cắt, 15 cột).
 Đã làm (G3):
 - 5 Beam Model: dầm Euler-Bernoulli / Timoshenko / cả hai, số mode.
 - 6 Solution: Loads (tải tập trung, hệ số nhân, tỉ lệ chia dầm, hệ số tải, nhập
   từ file), Modal Analysis (bảng tần số, đối xứng/phản đối xứng, dạng dao động,
-  hoạt hình 3D), Static Analysis (độ võng, góc xoắn, nội lực; Total và
-  Directional Deformation dạng màu 3D).
+  hoạt hình 3D), Static Analysis (độ võng, góc xoắn, nội lực; Total, X, Y, Z
+  Deformation: cánh 3D có profile thật, đúng tỷ lệ).
   Bộ giải trị riêng viết bằng Fortran (lặp không gian con), không cần LAPACK.
 Đã làm (G4):
 - Safety Factor: hệ số an toàn Tsai-Hill (SF = 1/f) của vỏ, dầm, mũ dầm, mũ phụ,
   gân theo sải; điểm nguy hiểm nhất; hệ số an toàn mất ổn định của vỏ và gân;
   ứng suất von Mises; bảng tổng hợp.
 - Ply Detail: ứng suất σ1, σ2, τ12 và chỉ số Tsai-Hill của từng lớp tại mặt cắt
-  bất kỳ (bấm vào biểu đồ Safety Factor để mở).
+  bất kỳ (bấm chọn điểm trên biểu đồ Safety Factor rồi bấm Open Ply Detail).
   Tính theo phần ứng suất của cross_section_analysis_CW.m (kể cả hiệu chỉnh do vót).
   Khác MATLAB gốc ở một chỗ: shear_flow.m đã được sửa (số hạng dòng cắt hở chia cho
   2A của ngăn, Megson eq. 23.10), nên ứng suất cắt trong vỏ lớn hơn bản MATLAB.
@@ -55,6 +56,10 @@ Biên dịch lại phần Fortran:
 
 Kiểm thử:
    python -m unittest discover tests
+   (tests/test_matlab.py so tần số, độ võng đầu cánh, chỉ số Tsai-Hill với code MATLAB)
+
+Chạy code MATLAB bằng Octave để tạo kết quả đối chiếu (chỉ khi phát triển):
+   python tools/octave_reference.py thu_muc_ket_qua [--fix-shear-flow]
 
 Cấu trúc mã nguồn:
 - app.py              - điểm khởi động

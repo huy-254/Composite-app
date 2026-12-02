@@ -215,7 +215,7 @@ Tham khảo cách tổ chức của các phần mềm như COMSOL, Fibersim, ANS
 | └ Modal Analysis › Frequencies | Nút Run; bảng tần số (đối xứng, dạng dao động, % động năng) | Bảng | F6.1–F6.4 |
 | └ Modal Analysis › Mode Shapes | Hoạt hình 3D dạng dao động, chọn mode | Đồ họa | F6.5 |
 | └ Static Analysis › Total Deformation | Nút Solve; cánh 3D tô màu theo |u|; max và vị trí; đồ thị theo sải; EB vs Timoshenko | Đồ họa | F6.8, F6.9 |
-| └ Static Analysis › Directional Deformation | Chọn phương X / Y / Z; cánh 3D tô màu + đồ thị theo sải | Đồ họa | F6.8 |
+| └ Static Analysis › X / Y / Z Deformation | Mỗi phương một mục; cánh 3D có profile thật, đúng tỷ lệ, tô màu | Đồ họa | F6.8 |
 | └ Static Analysis › Safety Factor | SF = 1/f nhỏ nhất theo sải cho từng chi tiết; SF ổn định vỏ/gân; điểm nguy hiểm nhất | Đồ họa + bảng | F7.1, F7.3–F7.5 |
 | └ Safety Factor › Ply Detail | Ứng suất, chỉ số Tsai-Hill và SF từng lớp tại mặt cắt chọn | Bảng + đồ họa | F7.2, F7.6 |
 
@@ -262,7 +262,7 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 ---
 
 ## 6. Kiểm chứng
-1. **So với MATLAB** (project mẫu, profile "Sample wing airfoil"): đặc trưng mặt cắt tại mọi y, 20 tần số riêng, độ võng/góc xoắn đầu cánh, chỉ số Tsai-Hill lớn nhất của từng chi tiết. Kết quả MATLAB do chủ dự án chạy và cung cấp (không dùng Octave).
+1. **So với MATLAB** (project mẫu, profile "Sample wing airfoil"): đặc trưng mặt cắt tại mọi y, 20 tần số riêng, độ võng/góc xoắn đầu cánh, chỉ số Tsai-Hill lớn nhất của từng chi tiết. Đặc trưng mặt cắt: file MATLAB do chủ dự án cung cấp. Tần số, độ võng, Tsai-Hill: chạy code MATLAB bằng Octave (`tools/octave_reference.py`, chỉ dùng khi phát triển; với code gốc Octave cho ra `equivalent_beam_full_wing.txt` giống hệt từng byte file MATLAB). Tất cả đều khớp (kiểm thử `tests/test_matlab.py`).
 2. **Lời giải giải tích:** dầm conson đồng nhất (tần số Euler-Bernoulli, độ võng PL³/3EI); hộp chữ nhật 1 ngăn (GJ theo Bredt); tấm CLT so với bản Python độc lập (đã có, 200 trường hợp ngẫu nhiên).
 3. **Hội tụ lưới:** tần số và độ võng khi giảm dy.
 4. **Timoshenko → Euler-Bernoulli** khi κGA → ∞.
@@ -298,7 +298,7 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 |---|---|---|
 | D1 | Tiêu chuẩn phá hủy | Chỉ Tsai-Hill |
 | D2 | Nhập profile | Danh sách NACA 4 chữ số + profile mẫu, có hình xem trước (F3.1a) |
-| D3 | Chạy Octave để đối chiếu | Không cần; chủ dự án cung cấp kết quả MATLAB |
+| D3 | Chạy Octave để đối chiếu | Phần mềm không dùng Octave; khi phát triển dùng Octave chạy code MATLAB để tạo kết quả đối chiếu (`tools/octave_reference.py`) |
 | D4 | Số vùng theo sải | Cố định 3 vùng (KV1, KV2, cánh bên) |
 | D5 | Khóa thông số để giao bài | Không cần |
 | D6 | Tên phần mềm | Composite Wing Lab |
@@ -307,7 +307,8 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 | D9 | LAPACK | Liên kết tĩnh vào `.exe`, máy dùng không cần cài |
 | D10 | Bố cục giao diện | 2 cột cố định: cây mô hình + vùng nội dung (bảng/form hoặc đồ họa); không có bảng nổi; giữ tkinter |
 | D12 | `shear_flow.m` | Sửa lỗi chia 2A trong phần mềm (mục 7, dòng 6) |
-| D11 | Cây mô hình | Icon cho từng mục; mục 4 đổi tên **Structure Details**; mục 6 **Solution** gồm Loads, Modal Analysis (Frequencies, Mode Shapes), Static Analysis (Total Deformation, Directional Deformation, Safety Factor); bước 7 Strength gộp vào Safety Factor; Explanation không ghi trích dẫn nguồn |
+| D13 | Xếp lớp mũ dầm trước vùng 2 (12/2026) | Trên 16(woven/4UD)+woven, dưới 13(woven/4UD)+woven (trước: 14 và 11); sửa cả `cross_section_analysis_CW.m` |
+| D11 | Cây mô hình | Icon cho từng mục; mục 4 đổi tên **Structure Details**; mục 6 **Solution** gồm Loads, Modal Analysis (Frequencies, Mode Shapes), Static Analysis (Total Deformation, X / Y / Z Deformation, Safety Factor); bước 7 Strength gộp vào Safety Factor; Explanation không ghi trích dẫn nguồn |
 
 **Cần chủ dự án cung cấp:**
 - `TimoshenkoBeam.m`, `eq_strain.m`, `aerodynamic_load.txt` (đã xác nhận sẽ upload).

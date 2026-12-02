@@ -8,15 +8,19 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - G1–G5 xong, trên nhánh `claude/tender-cannon-vx8vi3` (chưa gộp vào `main`, chưa có pull request).
 - GitHub Actions `.github/workflows/build-windows.yml` build bộ cài Windows mỗi lần push
   (artifact `CompositeWingLab-windows`); publish một Release trên GitHub → workflow gắn file zip vào Release. Phiên Claude không tạo được Release (bị chặn), người dùng tự tạo trên web.
-- Kiểm thử: `python -m unittest discover tests` (36 test). Selftest: `python app.py --selftest`.
+- Kiểm thử: `python -m unittest discover tests` (39 test). Selftest: `python app.py --selftest`.
+- 02/12/2026: đợt cải tiến giao diện theo phản hồi chạy thử (ẩn cửa sổ console khi gọi Fortran, Section Viewer
+  vẽ đúng hình học + chọn vị trí trên hình chiếu bằng, cánh 3D có profile thật/đúng tỷ lệ, X/Y/Z Deformation,
+  Safety Factor tick chọn đường) và tăng mũ dầm trước vùng 2.
 
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
 - Kết cấu cánh cố định theo `cross_section_analysis_CW.m` / `main_CW.m` (3 vùng, chỉ xem).
 - Giao diện 2 cột cố định: cây mô hình có icon + vùng nội dung; khung Explanation không ghi trích dẫn nguồn.
 - Cây: 1 Materials, 2 Laminates, 3 Wing Geometry (Airfoil, Ribs), 4 Structure Details (Section
   Analysis, Section Viewer), 5 Beam Model, 6 Solution (Loads, Modal: Frequencies/Mode Shapes,
-  Static: Total/Directional Deformation, Safety Factor › Ply Detail).
-- Chỉ Tsai-Hill; profile NACA 4 chữ số + profile cánh mẫu; không dùng Octave.
+  Static: Total, X, Y, Z Deformation, Safety Factor › Ply Detail).
+- Chỉ Tsai-Hill; profile NACA 4 chữ số + profile cánh mẫu; phần mềm không dùng Octave.
+- Vùng 2 (1.75–3.75 m): mũ dầm trước trên 16(woven/4UD)+woven, dưới 13(woven/4UD)+woven (đã sửa cả file .m).
 - Không cần LAPACK: trị riêng bằng lặp không gian con tự viết (`beam.f90`).
 - Đã sửa so với MATLAB: z-coordinate khi tính D (`laminate.f90`); dòng cắt trong `shear_flow`
   chia 2A (`section.f90`, PRD mục 7 dòng 6) → ứng suất cắt khác MATLAB gốc.
@@ -24,12 +28,17 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 ## Kiểm chứng
 - Đặc trưng mặt cắt khớp `equivalent_beam_full_wing.txt` (MATLAB) ở 801 mặt cắt × 15 cột.
 - Dầm: khớp lời giải giải tích; mô hình nửa cánh đối xứng/phản đối xứng = mô hình toàn cánh.
-- CHƯA đối chiếu với MATLAB: tần số / độ võng (G3), chỉ số Tsai-Hill f_* (G4), lớp vải woven.
-  Giá trị phần mềm (cánh mẫu, EB): f = 3.8209, 12.030, 17.461, 42.705, 54.717, 71.435 Hz (từng cặp);
-  khối lượng 115.907 kg; đầu cánh w = 1.3858 m, φ = −0.192°; SF nhỏ nhất 0.888 (vỏ dưới, y = 1.76 m).
+- Octave chạy code MATLAB: `python tools/octave_reference.py DIR [--fix-shear-flow]` (cài `apt-get install octave`,
+  ~3 phút/lần). Với code gốc cho ra equivalent_beam_full_wing.txt giống hệt từng byte file MATLAB của người dùng.
+  File tham chiếu trong repo đã tạo lại bằng cách này cho xếp lớp vùng 2 mới.
+- Đã khớp MATLAB (`tests/test_matlab.py`): tần số EB 3.885, 12.093, 17.423, 42.810, 54.517, 71.281 Hz (từng cặp);
+  đầu cánh w = 1.340075 m, φ = −0.198958°, u = −0.013493 m; 18 chỉ số Tsai-Hill (sai khác ~1e-8, khi áp cùng
+  chỗ sửa shear_flow cho MATLAB); buckling. Chưa đối chiếu: lớp vải woven.
+- Khối lượng: MATLAB in Σm·dy = 117.125 kg; phần mềm in tích phân hình thang 117.041 kg (khớp ma trận khối lượng dầm).
+- SF nhỏ nhất 0.964 (vỏ dưới/trên, y = 1.76–1.92 m, đầu vùng 2): mũ dầm đã đủ bền, vỏ vùng 2 vẫn < 1.
 
 ## Việc còn mở
-- Người dùng gửi kết quả MATLAB để đối chiếu G3/G4.
+- Vỏ vùng 2 gần y = 1.76 m còn SF < 1: chờ người dùng quyết định có gia cường vỏ không.
 - Release v1.0: người dùng tự tạo trên GitHub (đã hướng dẫn). Pull request gộp vào `main`: chưa hỏi lại.
 - Thử bộ cài với học viên ở phòng thí nghiệm.
 
