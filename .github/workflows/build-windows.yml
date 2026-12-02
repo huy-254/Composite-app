@@ -1,0 +1,55 @@
+# Builds and tests the Windows package of Composite Wing Lab on a Windows machine.
+# The zip appears under the run's "Artifacts"; a tag v* also attaches it to a GitHub release.
+name: Build Windows package
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python packages
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Unit tests (with the committed Fortran .exe files)
+        run: python -m unittest discover tests -v
+
+      - name: Build the package
+        run: python -m PyInstaller --noconfirm packaging/CompositeWingLab.spec
+
+      - name: Self test of the packaged program
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\CompositeWingLab\CompositeWingLab.exe" `
+                -ArgumentList "--selftest", "selftest.txt" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path dist\CompositeWingLab -DestinationPath CompositeWingLab-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CompositeWingLab-windows
+          path: CompositeWingLab-windows.zip
+
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" CompositeWingLab-windows.zip --title "Composite Wing Lab ${{ github.ref_name }}" --notes "Windows package. Unzip and run CompositeWingLab\CompositeWingLab.exe."

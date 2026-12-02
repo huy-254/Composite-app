@@ -108,3 +108,27 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def make_app_icon():
+    """Application icon: a blue rounded square with a white wing planform and a laminate stripe."""
+    root = Path(__file__).resolve().parent.parent
+    size = 256
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([8, 8, size - 8, size - 8], radius=48, fill=(37, 99, 235, 255))
+    wing = [(30, 150), (110, 92), (230, 104), (230, 132), (110, 176)]
+    d.polygon(wing, fill=(255, 255, 255, 255))
+    d.line([(110, 92), (110, 176)], fill=(37, 99, 235, 255), width=6)
+    for i, color in enumerate([(253, 186, 116, 255), (147, 197, 253, 255), (253, 186, 116, 255)]):
+        y = 196 + i * 12
+        d.rounded_rectangle([60, y, 196, y + 8], radius=3, fill=color)
+    img.resize((64, 64), Image.LANCZOS).save(root / "cwl" / "ui" / "app_icon.png", optimize=True)
+    (root / "packaging").mkdir(exist_ok=True)
+    img.save(root / "packaging" / "app.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128),
+                                                    (256, 256)])
+    print("Wrote cwl/ui/app_icon.png and packaging/app.ico")
+
+
+if __name__ == "__main__":
+    make_app_icon()

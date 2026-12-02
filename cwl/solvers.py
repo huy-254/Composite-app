@@ -12,7 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):          # inside the PyInstaller bundle
+    ROOT = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+else:
+    ROOT = Path(__file__).resolve().parent.parent
 
 # Order must match the read statement in ply_calc.f90
 PLY_INPUT_ORDER = ["E1f", "E2f", "G12f", "Em", "G12m", "vf", "sLf_tens", "sLm_tens",

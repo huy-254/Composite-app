@@ -289,7 +289,7 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 | **G2** ✓ | Bước 3–4: hình học, danh sách NACA + xem trước profile, `section_calc` với kết cấu cố định | Đặc trưng mặt cắt khớp MATLAB, hình vẽ mặt cắt |
 | **G3** ✓ | Bước 5–6: `beam_calc` (EB + Timoshenko), tần số, mode, tĩnh | Tần số và độ võng khớp MATLAB, hoạt hình mode |
 | **G4** ✓ | Bước 7: ứng suất lớp, Tsai-Hill, ổn định | Biểu đồ chỉ số phá hủy |
-| **G5** | Khung công thức (T1), đóng gói Windows, thử nghiệm với nhóm học viên | Bản cài đặt phòng thí nghiệm |
+| **G5** ✓ (trừ thử với học viên) | Khung công thức (T1), đóng gói Windows, thử nghiệm với nhóm học viên | Bản cài đặt phòng thí nghiệm |
 
 ---
 

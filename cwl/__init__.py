@@ -9,4 +9,4 @@ Package layout:
 """
 
 APP_NAME = "Composite Wing Lab"
-APP_VERSION = "0.1 (G1)"
+APP_VERSION = "1.0"

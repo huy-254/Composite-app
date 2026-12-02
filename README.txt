@@ -37,6 +37,16 @@ Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Expla
   Khác MATLAB gốc ở một chỗ: shear_flow.m đã được sửa (số hạng dòng cắt hở chia cho
   2A của ngăn, Megson eq. 23.10), nên ứng suất cắt trong vỏ lớn hơn bản MATLAB.
 
+Bộ cài Windows (không cần cài Python) - G5:
+- Mỗi lần đẩy code lên GitHub, workflow "Build Windows package" (.github/workflows)
+  chạy kiểm thử trên Windows, đóng gói và tạo file CompositeWingLab-windows.zip
+  (tải ở trang Actions › lần chạy › Artifacts). Gắn tag v1.0 sẽ tạo Release kèm file zip.
+- Tự đóng gói trên máy Windows: packaging\build_windows.bat
+  -> dist\CompositeWingLab\CompositeWingLab.exe (sao chép cả thư mục CompositeWingLab)
+- Kiểm tra một máy đã cài: CompositeWingLab.exe --selftest report.txt
+  (hoặc python app.py --selftest) - chạy toàn bộ chuỗi tính với cánh mẫu, so với MATLAB.
+- Lỗi bất ngờ được ghi vào %USERPROFILE%\.composite_wing_lab\error.log, chương trình không tắt.
+
 Biên dịch lại phần Fortran:
    Windows:      build_fortran.bat
    Linux/macOS:  ./build_fortran.sh            (tạo ply_calc, laminate_calc)

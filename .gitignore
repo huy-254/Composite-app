@@ -18,3 +18,7 @@ aerodynamic_data_2G_FW.txt
 /laminate_calc
 /section_calc
 /beam_calc
+
+# PyInstaller output
+/build/
+/dist/

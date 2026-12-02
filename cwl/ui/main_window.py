@@ -1,5 +1,7 @@
 """Main window: menu, model tree (left), content area + explanation (right), status bar."""
 import tkinter as tk
+import traceback
+from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
@@ -7,8 +9,22 @@ from .. import APP_NAME, APP_VERSION, model, solvers
 from . import theme
 from .explain import ExplanationPanel
 from .panels import panel_for
-from .start import StartWindow, add_recent
+from .start import CONFIG_DIR, StartWindow, add_recent
 from .tree import ModelTree
+
+QUICK_GUIDE = [
+    ("h", "Quick guide"),
+    ("p", "1. File › Open sample wing (or start a new project)."),
+    ("p", "2. Materials and Laminates: create plies and laminates, press Calculate, press ⓘ next to a result to "
+          "see how it is computed. (These two steps are for learning composites; the wing uses the sample layup.)"),
+    ("p", "3. Wing Geometry: change span, chords, spar positions, airfoil and ribs; the planform redraws."),
+    ("p", "4. Structure Details › Section Analysis: ▶ Run gives the equivalent beam properties along the span. "
+          "Section Viewer shows the cross-section at any y."),
+    ("p", "5. Beam Model: Euler-Bernoulli, Timoshenko or both."),
+    ("p", "6. Solution: set the Loads, then ▶ Solve all. Frequencies and Mode Shapes (animated), Static Analysis, "
+          "Total / Directional Deformation, Safety Factor and Ply Detail."),
+    ("p", "✓ in the tree = results up to date; ⟳ = an input changed, solve again. Save with Ctrl+S."),
+]
 
 FILETYPES = [("Composite Wing Lab project", "*" + model.FILE_EXTENSION), ("All files", "*.*")]
 NEW_PLY_NAMES = {"fiber_matrix": "UD ply", "woven": "Woven ply", "manual": "Ply", "core": "Foam core",
@@ -23,6 +39,12 @@ class MainWindow:
         root.geometry("1280x800")
         root.minsize(1000, 640)
         root.configure(background=theme.BG)
+        try:
+            self._icon = tk.PhotoImage(file=str(Path(__file__).with_name("app_icon.png")))
+            root.iconphoto(True, self._icon)
+        except tk.TclError:
+            pass
+        root.report_callback_exception = self._report_error
         self.project = model.Project()
         self.panel = None
         self.current_node = None
@@ -62,12 +84,34 @@ class MainWindow:
         f.add_command(label="Exit", command=self.exit)
         bar.add_cascade(label="File", menu=f)
         h = tk.Menu(bar, tearoff=0)
+        h.add_command(label="Quick guide", command=self.quick_guide)
         h.add_command(label="About", command=lambda: messagebox.showinfo(
             "About", f"{APP_NAME}\nVersion {APP_VERSION}\n\nTeaching software for composite wing structures:\n"
                      "ply → laminate → wing section → equivalent beam → vibration and static response.",
             parent=self.root))
         bar.add_cascade(label="Help", menu=h)
         self.root.configure(menu=bar)
+
+    # ---------- help and errors ----------
+    def quick_guide(self):
+        self.explanation.show(QUICK_GUIDE)
+        if self.explanation.collapsed:
+            self.explanation.toggle()
+
+    def _report_error(self, exc, value, tb):
+        """Any unexpected error: tell the user and keep a log instead of closing the program."""
+        text = "".join(traceback.format_exception(exc, value, tb))
+        log = CONFIG_DIR / "error.log"
+        try:
+            CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(f"\n--- {datetime.now():%Y-%m-%d %H:%M:%S} ---\n{text}")
+        except OSError:
+            pass
+        messagebox.showerror("Unexpected error",
+                             f"{value}\n\nThe program keeps running. Details were saved to:\n{log}",
+                             parent=self.root)
+        self.set_status(f"Unexpected error: {value}")
 
     # ---------- start ----------
     def show_start(self):
