@@ -18,9 +18,13 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
 - Kết cấu cánh cố định theo `cross_section_analysis_CW.m` / `main_CW.m` (3 vùng, chỉ xem).
 - Giao diện 2 cột cố định: cây mô hình có icon + vùng nội dung; khung Explanation không ghi trích dẫn nguồn.
-- Cây: 1 Materials, 2 Laminates, 3 Wing Geometry (Airfoil, Ribs), 4 Structure Details (Section
-  Analysis, Section Viewer), 5 Beam Model, 6 Solution (Loads, Modal: Frequencies/Mode Shapes,
-  Static: Total, X, Y, Z Deformation, Safety Factor › Ply Detail).
+- Cây (không đánh số, vẽ kiểu ANSYS trên Canvas, `cwl/ui/tree.py`): Create Ply, Create Laminate, Wing Geometry
+  (Airfoil, Ribs), Structure Details (Section Analysis, Section Viewer), Beam Model, Solution (Loads, Modal:
+  Frequencies/Mode Shapes, Static: Total, X, Y, Z Deformation, Safety Factor › Ply Detail).
+  Dấu trạng thái: ✓ xanh = xong, ⚡ vàng = cần tính lại, ? đỏ = thiếu/sai đầu vào.
+- Giao diện: font Inter + JetBrains Mono đóng gói trong `cwl/ui/fonts` (nạp riêng cho tiến trình), giao diện
+  phẳng (`theme.py`), AutoScrollbar tự ẩn nhưng giữ chỗ, nút Calculate/Run/Solve ẩn khi đã tính xong.
+- Hình 3D kiểu ANSYS: thang màu góc trên phải (Max/Min đậm), hệ trục `plots.Triad` bấm được ở góc dưới phải.
 - Chỉ Tsai-Hill; profile NACA 4 chữ số + profile cánh mẫu; phần mềm không dùng Octave.
 - Vùng 2 (1.75–3.75 m): mũ dầm trước trên 16(woven/4UD)+woven, dưới 13(woven/4UD)+woven (đã sửa cả file .m).
 - Không cần LAPACK: trị riêng bằng lặp không gian con tự viết (`beam.f90`).

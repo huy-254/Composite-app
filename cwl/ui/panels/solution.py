@@ -357,7 +357,7 @@ class FrequenciesPanel(SolvePanel):
             ft = res["timo"][i]["f"] if "timo" in res and i < len(res["timo"]) else None
             e = m["energy"]
             self.table.insert("", "end", iid=str(i), values=(
-                i + 1, fmt(fe, 6) if fe is not None else "—", fmt(ft, 6) if ft is not None else "—",
+                i + 1, f"{fe:.3f}" if fe is not None else "—", f"{ft:.3f}" if ft is not None else "—",
                 "symmetric" if m["symmetry"] == "sym" else "antisymmetric", m["kind"],
                 f"{e[0] * 100:.0f} %", f"{e[1] * 100:.0f} %", f"{e[2] * 100:.0f} %"))
         rows = self.project.section["rows"]

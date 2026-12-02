@@ -36,12 +36,26 @@ class PlotArea(ttk.Frame):
             bar.update()
             bar.pack(side="bottom", fill="x")
             self.toolbar = bar
+            self._flatten(bar)
         widget = self.canvas.get_tk_widget()
         widget.pack(fill="both", expand=True)
         # Draw only once the widget has its real size: a figure drawn before that appears for a moment
         # at its default size in the top-left corner and then jumps to the final layout.
         self._sized = False
         widget.bind("<Configure>", self._first_size, add="+")
+
+    @staticmethod
+    def _flatten(widget):
+        """White, borderless toolbar (matching the flat look of the program)."""
+        import tkinter as tk
+        for opt, val in (("background", "#FFFFFF"), ("relief", "flat"), ("borderwidth", 0),
+                         ("highlightthickness", 0), ("activebackground", "#F3F4F6")):
+            try:
+                widget.configure(**{opt: val})
+            except tk.TclError:
+                pass
+        for child in widget.winfo_children():
+            PlotArea._flatten(child)
 
     def _first_size(self, event):
         if not self._sized and event.width > 20 and event.height > 20:

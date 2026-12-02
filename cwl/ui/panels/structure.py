@@ -85,8 +85,8 @@ class SectionPanel(Panel):
         ttk.Label(info, text="How is it computed?", style="Muted.TLabel").pack(side="left", padx=(0, 8))
         for key, label in (("EA", "EA"), ("EI", "EI"), ("EI_z", "EI_z, EI_xz"), ("GJ", "GJ"), ("x_E", "shear centre"),
                            ("kGA", "κGA"), ("m", "mass")):
-            ttk.Button(info, text=f"ⓘ {label}", style="Small.TButton",
-                       command=lambda k=key: self._explain(k)).pack(side="left", padx=2)
+            ttk.Button(info, text=f"ⓘ {label}", style="Chip.TButton", width=0,
+                       command=lambda k=key: self._explain(k)).pack(side="left", padx=3)
         nb = ttk.Notebook(self.body)
         nb.grid(row=2, column=0, sticky="nsew")
         self.body.rowconfigure(2, weight=1)

@@ -95,7 +95,11 @@ def setup(root):
               foreground=[("active", ACCENT_HOVER)])
     style.configure("Info.TButton", padding=(2, 0), width=2, relief="flat", bordercolor=BG, foreground=MUTED)
     style.map("Info.TButton", background=[("active", "#F3F4F6")], foreground=[("active", ACCENT)])
-    style.configure("Small.TButton", padding=(8, 2))
+    style.configure("Small.TButton", padding=(6, 2), width=0)
+    style.configure("Chip.TButton", padding=(8, 2), relief="flat", background="#F3F4F6", bordercolor="#F3F4F6",
+                    lightcolor="#F3F4F6", darkcolor="#F3F4F6", foreground=TEXT)
+    style.map("Chip.TButton", background=[("active", ACCENT_BG)], foreground=[("active", ACCENT_TEXT)],
+              bordercolor=[("active", ACCENT_BG)])
     # entries and combo boxes: thin border, blue when focused, read-only fields slightly grey
     style.configure("TEntry", fieldbackground=BG, bordercolor=FIELD_BORDER, lightcolor=FIELD_BORDER,
                     darkcolor=FIELD_BORDER, padding=(6, 3))

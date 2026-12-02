@@ -41,6 +41,10 @@ Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Expla
   Khác MATLAB gốc ở một chỗ: shear_flow.m đã được sửa (số hạng dòng cắt hở chia cho
   2A của ngăn, Megson eq. 23.10), nên ứng suất cắt trong vỏ lớn hơn bản MATLAB.
 
+Giao diện (12/2026): cây mô hình kiểu ANSYS với dấu trạng thái (✓ xong, ⚡ cần tính lại,
+? thiếu đầu vào); hình 3D có thang màu và hệ trục kiểu ANSYS (bấm trục để nhìn dọc trục,
+bấm quả cầu để về góc nhìn nghiêng); font Inter đóng gói kèm.
+
 Bộ cài Windows (không cần cài Python) - G5:
 - Mỗi lần đẩy code lên GitHub, workflow "Build Windows package" (.github/workflows)
   chạy kiểm thử trên Windows, đóng gói và tạo file CompositeWingLab-windows.zip

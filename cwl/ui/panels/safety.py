@@ -126,18 +126,22 @@ class SafetyFactorPanel(SolvePanel):
             ax.axhline(1.0, color="#DC2626", ls="--", lw=1)
             ax.text(y[-1], 1.03, "SF = 1", color="#B91C1C", ha="right", va="bottom", fontsize=9)
             r, k = self.crit
-            ax.plot([r["y"]], [_sf(r["f"][k])], "o", mfc="none", mec="#111827", ms=12, mew=2, label="minimum")
+            sf_min = _sf(r["f"][k])
+            ax.plot([r["y"]], [sf_min], "o", mfc="none", mec="#111827", ms=12, mew=2)
+            ax.annotate(f"min SF {sf_min:.3f}", (r["y"], sf_min), xytext=(12, -16), textcoords="offset points",
+                        fontsize=9, fontweight="bold", color="#111827")
             if self.selected is not None:
                 si, sk = self.selected
-                ax.plot([res[si]["y"]], [min(SF_CAP, _sf(res[si]["f"][sk]))], "D", color="#111827", ms=7,
-                        label="selected")
+                sf_sel = min(SF_CAP, _sf(res[si]["f"][sk]))
+                ax.plot([res[si]["y"]], [sf_sel], "D", color="#111827", ms=7)
+                ax.annotate("selected", (res[si]["y"], sf_sel), xytext=(10, 8), textcoords="offset points",
+                            fontsize=9, color="#111827")
             top = max([max(v) for v in self.curves.values()] + [3.0])
             ax.set_ylim(0, min(SF_CAP, 1.1 * top))
             ax.set_xlabel("span y (m)")
             ax.set_ylabel("minimum safety factor 1/f")
             ax.set_title("Tsai-Hill safety factor of each part (lowest ply)", fontsize=10)
-            ax.grid(True, color="#E5E7EB")
-            ax.legend(fontsize=8, frameon=False, ncol=3)
+            ax.grid(True, color="#E5E7EB")      # no legend: the Show list on the right gives the colours
             if not getattr(self, "_connected", False):
                 fig.canvas.mpl_connect("button_press_event", self._click)
                 self._connected = True
@@ -183,7 +187,7 @@ class SafetyFactorPanel(SolvePanel):
 
     def _replot(self):
         res = self._res()
-        if res:
+        if res and hasattr(self, "crit"):          # the plot is drawn just after the page appears
             self._plot_th(res)
 
     def _click(self, event):
