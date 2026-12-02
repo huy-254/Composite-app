@@ -13,11 +13,13 @@ CLAMP = "#7C3AED"
 ZONE_FILL = ["#EFF6FF", "#F0FDF4", "#FEFCE8"]
 
 
-def draw_planform(c, w, highlight_ribs=False):
-    """Top view of the half wing on a tk Canvas: root on the left, leading edge at the top."""
+def draw_planform(c, w, highlight_ribs=False, legend=True):
+    """Top view of the half wing on a tk Canvas: root on the left, leading edge at the top.
+    Returns (X, Y, lead): canvas x of a span position y, canvas y of a chordwise distance from
+    the root leading edge, and the leading-edge offset lead(y)."""
     c.delete("all")
     W, H = max(c.winfo_width(), 200), max(c.winfo_height(), 120)
-    pad_l, pad_r, pad_t, pad_b = 40, 30, 26, 46
+    pad_l, pad_r, pad_t, pad_b = (40, 30, 26, 46) if legend else (40, 30, 22, 26)
     depth = max(w.root, w.le + w.tip)
     k = min((W - pad_l - pad_r) / w.span, (H - pad_t - pad_b) / depth)
     X = lambda y: pad_l + y * k
@@ -54,13 +56,15 @@ def draw_planform(c, w, highlight_ribs=False):
     c.create_text(X(w.inner), base, text=f"{fmt(w.inner, 4)} m", fill=theme.TEXT, font=("TkDefaultFont", 9))
     c.create_text(X(w.span), base, text=f"tip  {fmt(w.span, 4)} m", anchor="e", fill=theme.TEXT,
                   font=("TkDefaultFont", 9))
-    legend = [("— spars", SPAR), ("— ribs", "#2563EB" if highlight_ribs else RIB), ("| clamp", CLAMP),
-              ("- - end of constant-chord section", theme.MUTED)]
-    x = pad_l
-    for text, color in legend:
-        item = c.create_text(x, H - 8, text=text, anchor="w", fill=color, font=("TkDefaultFont", 9))
-        x = c.bbox(item)[2] + 18
+    if legend:
+        items = [("— spars", SPAR), ("— ribs", "#2563EB" if highlight_ribs else RIB), ("| clamp", CLAMP),
+                 ("- - end of constant-chord section", theme.MUTED)]
+        x = pad_l
+        for text, color in items:
+            item = c.create_text(x, H - 8, text=text, anchor="w", fill=color, font=("TkDefaultFont", 9))
+            x = c.bbox(item)[2] + 18
     c.create_text(W - 6, 6, text="true scale", anchor="ne", fill=theme.MUTED, font=("TkDefaultFont", 8))
+    return X, Y, lead
 
 
 def draw_error(c, text):

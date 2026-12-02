@@ -1,4 +1,5 @@
 """Step 4 - Structure Details: layup table, section analysis along the span, section viewer."""
+import math
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -252,54 +253,95 @@ def compare_blocks(rows, path):
 
 
 class ViewerPanel(Panel):
+    """Cross-section at one span position, drawn to scale from the section geometry of the
+    analysis: smooth airfoil, skin of true thickness, spar caps and side caps following the
+    inner skin surface, sandwich spar webs. Drag the red line on the planform to move the section;
+    zoom the section with the mouse wheel, pan by dragging, double-click to fit."""
+
+    SKIN, SKIN_CORE, CAP, SIDE = "#4B5563", "#D6D3D1", "#1D4ED8", "#60A5FA"
+    FACE, FOAM, REINF = "#3B82F6", "#FDBA74", "#7C3AED"
+
     def __init__(self, parent, app):
         super().__init__(parent, app, "4  Structure Details › Section Viewer")
-        top = ttk.Frame(self.body)
-        top.pack(fill="x", pady=(0, 8))
-        ttk.Label(top, text="Spanwise position y (m)").pack(side="left")
         try:
-            span = self.project.wing().span
+            self.wing = self.project.wing()
+            span = self.wing.span
         except wing.GeometryError:
-            span = 8.0
-        self.y_var = tk.DoubleVar(value=1.2 if span > 1.2 else 0.0)
-        self.scale = ttk.Scale(top, from_=0.0, to=span, variable=self.y_var, length=360,
-                               command=lambda v: self._schedule())
-        self.scale.pack(side="left", padx=10)
+            self.wing, span = None, 8.0
+        self.y = 1.2 if span > 1.2 else 0.0
+        # planform with the movable section line
+        top = ttk.Frame(self.body)
+        top.pack(fill="x")
+        bar = ttk.Frame(top)
+        bar.pack(fill="x", pady=(0, 2))
+        ttk.Label(bar, text="Drag the red line to move the section.   Span position y (m)").pack(side="left")
         self.y_text = tk.StringVar()
-        e = ttk.Entry(top, textvariable=self.y_text, width=8, justify="right")
-        e.pack(side="left")
+        e = ttk.Entry(bar, textvariable=self.y_text, width=8, justify="right")
+        e.pack(side="left", padx=6)
         e.bind("<Return>", lambda ev: self._typed())
         self.show_q = tk.BooleanVar(value=True)
-        ttk.Checkbutton(top, text="Shear flow for a unit torque", variable=self.show_q,
+        ttk.Checkbutton(bar, text="Shear flow for a unit torque", variable=self.show_q,
                         command=self._draw).pack(side="left", padx=16)
+        self.plan = tk.Canvas(top, background=theme.PANEL_BG, highlightthickness=0, height=150, cursor="sb_h_double_arrow")
+        self.plan.pack(fill="x")
+        self.plan.bind("<Configure>", lambda e: self._draw_plan())
+        self.plan.bind("<Button-1>", self._drag_plan)
+        self.plan.bind("<B1-Motion>", self._drag_plan)
+        # section drawing and the centres
         main = ttk.Frame(self.body)
-        main.pack(fill="both", expand=True)
+        main.pack(fill="both", expand=True, pady=(8, 0))
         self.canvas = tk.Canvas(main, background=theme.PANEL_BG, highlightthickness=0, height=330)
         self.canvas.pack(side="left", fill="both", expand=True)
-        self.canvas.bind("<Configure>", lambda e: self._draw())
+        self.canvas.bind("<Configure>", lambda e: self._fit())
+        self.canvas.bind("<MouseWheel>", lambda e: self._zoom(e.x, e.y, 1.2 if e.delta > 0 else 1 / 1.2))
+        self.canvas.bind("<Button-4>", lambda e: self._zoom(e.x, e.y, 1.2))
+        self.canvas.bind("<Button-5>", lambda e: self._zoom(e.x, e.y, 1 / 1.2))
+        self.canvas.bind("<ButtonPress-1>", self._pan_start)
+        self.canvas.bind("<B1-Motion>", self._pan_move)
+        self.canvas.bind("<Double-Button-1>", lambda e: self._fit())
         self.info = ttk.LabelFrame(main, text="AT THIS SECTION", padding=10)
         self.info.pack(side="left", fill="y", padx=(12, 0))
         self.info_vars = {}
-        for key, label in (("c", "Chord c"), ("zone", "Zone"), ("x_E", "Shear centre x_E"),
-                           ("x_C", "Centre of mass x_C"), ("x_N", "Neutral axis x_N"), ("z_E", "Neutral axis z_E"),
-                           ("EI", "EI"), ("EI_z", "EI_z"), ("GJ", "GJ"), ("EA", "EA"), ("m", "m"),
-                           ("cells", "Cell areas A1/A2/A3")):
+        for key, label in (("E", "Shear centre E"), ("C", "Centre of mass C")):
             ttk.Label(self.info, text=label, style="Muted.TLabel").pack(anchor="w")
             v = tk.StringVar(value="—")
-            ttk.Label(self.info, textvariable=v, style="Value.TLabel").pack(anchor="w", pady=(0, 4))
+            ttk.Label(self.info, textvariable=v, style="Value.TLabel", justify="left").pack(anchor="w", pady=(0, 10))
             self.info_vars[key] = v
+        ttk.Label(self.info, text="x from the leading edge,\nz from the chord line", style="Muted.TLabel",
+                  justify="left").pack(anchor="w", pady=(6, 0))
         self.row = None
         self._job = None
+        self.view = None            # (scale px/chord, x0, z0) of the section drawing
         self._compute()
 
-    def _schedule(self):
+    # ------------------------------------------------------------ planform
+    def _draw_plan(self):
+        if self.wing is None:
+            return
+        from .geometry import draw_planform
+        X, Y, lead = draw_planform(self.plan, self.wing, legend=False)
+        self._plan_X = X
+        w, y = self.wing, self.y
+        x = X(y)
+        self.plan.create_line(x, Y(lead(y)) - 6, x, Y(lead(y) + w.chord(y)) + 6, fill="#DC2626", width=3)
+        self.plan.create_text(x + 6, Y(lead(y) + w.chord(y)) + 6, text=f"y = {y:.3f} m", fill="#B91C1C",
+                              anchor="nw", font=("TkDefaultFont", 9, "bold"))
+
+    def _drag_plan(self, event):
+        if self.wing is None or not hasattr(self, "_plan_X"):
+            return
+        k = self._plan_X(1.0) - self._plan_X(0.0)
+        y = min(max((event.x - self._plan_X(0.0)) / k, 0.0), self.wing.span)
+        self.y = round(y / 0.005) * 0.005
+        self.y_text.set(f"{self.y:.3f}")
+        self._draw_plan()
         if self._job:
             self.after_cancel(self._job)
-        self._job = self.after(120, self._compute)
+        self._job = self.after(40, self._compute)
 
     def _typed(self):
         try:
-            self.y_var.set(float(self.y_text.get()))
+            self.y = float(self.y_text.get())
         except ValueError:
             return
         self._compute()
@@ -308,76 +350,159 @@ class ViewerPanel(Panel):
         self._job = None
         try:
             w = self.project.wing()
-            y = min(max(self.y_var.get(), 0.0), w.span)
-            self.row = wing.section_analysis(w, [y])[0]
+            self.y = min(max(self.y, 0.0), w.span)
+            self.row = wing.section_analysis(w, [self.y])[0]
             self.wing = w
         except (wing.GeometryError, solvers.SolverError) as e:
             self.row = None
             self.canvas.delete("all")
             self.canvas.create_text(20, 20, anchor="nw", text=str(e), fill=theme.ERROR)
             return
-        self.y_text.set(f"{y:.3f}")
+        self.y_text.set(f"{self.y:.3f}")
+        self._draw_plan()
         r = self.row
-        z = wing.zone_of(y)
-        self.info_vars["c"].set(f"{r['c']:.4f} m")
-        self.info_vars["zone"].set(wing.ZONE_NAMES[z])
-        for key in ("x_E", "x_C", "x_N", "z_E"):
-            self.info_vars[key].set(f"{r[key] * 100:.2f} % c")
-        self.info_vars["EI"].set(f"{fmt(r['EI'])} N·m²")
-        self.info_vars["EI_z"].set(f"{fmt(r['EI_z'])} N·m²")
-        self.info_vars["GJ"].set(f"{fmt(r['GJ'])} N·m²")
-        self.info_vars["EA"].set(f"{fmt(r['EA'])} N")
-        self.info_vars["m"].set(f"{fmt(r['m'])} kg/m")
-        cc = r["c"] ** 2
-        self.info_vars["cells"].set(" / ".join(f"{r[f'A{i}'] * cc * 1e4:.1f}" for i in (1, 2, 3)) + " cm²")
-        self._draw()
+        c = r["c"] * 1000
+        for key in ("E", "C"):
+            x, z = r[f"x_{key}"], r[f"z_{key}"]
+            self.info_vars[key].set(f"x = {x * 100:.2f} % c  ({x * c:.1f} mm)\nz = {z * 100:.2f} % c  ({z * c:.1f} mm)")
+        if self.view is None:
+            self._fit()
+        else:
+            self._draw()
         self.explain(section_explanation("GJ" if self.show_q.get() else "x_E", r))
 
+    # ------------------------------------------------------------ zoom and pan of the section
+    def _fit(self):
+        W, H = max(self.canvas.winfo_width(), 400), max(self.canvas.winfo_height(), 200)
+        s = (W - 60) / 1.0
+        self.view = (s, 30.0, H / 2 + 10)
+        self._draw()
+
+    def _zoom(self, mx, my, f):
+        if self.view is None:
+            return
+        s, x0, z0 = self.view
+        f = min(max(s * f, 100), 200000) / s
+        self.view = (s * f, mx - (mx - x0) * f, my - (my - z0) * f)
+        self._draw()
+
+    def _pan_start(self, e):
+        self._pan = (e.x, e.y)
+
+    def _pan_move(self, e):
+        if self.view is None or not hasattr(self, "_pan"):
+            return
+        s, x0, z0 = self.view
+        self.view = (s, x0 + e.x - self._pan[0], z0 + e.y - self._pan[1])
+        self._pan = (e.x, e.y)
+        self._draw()
+
+    # ------------------------------------------------------------ section drawing
     def _draw(self):
         c = self.canvas
         c.delete("all")
         r = self.row
-        if r is None:
+        if r is None or self.view is None:
             return
         w = self.wing
         zone = wing.SAMPLE_ZONES[wing.zone_of(r["y"])]
-        up, lo = wing.airfoil_points(w.airfoil)
-        W, H = max(c.winfo_width(), 400), max(c.winfo_height(), 200)
-        k = (W - 60) / 1.0
-        zmid = (max(z for _, z in up) + min(z for _, z in lo)) / 2
-        X = lambda x: 30 + x * k
-        Z = lambda z: H / 2 - 10 - (z - zmid) * k
-        rect = lambda x0, x1, z0, z1, **kw: c.create_rectangle(X(x0), Z(z1), X(x1), Z(z0), **kw)
-        # skin
-        pts = [v for x, z in up for v in (X(x), Z(z))] + [v for x, z in reversed(lo) for v in (X(x), Z(z))]
-        c.create_polygon(*pts, fill="#FFFFFF", outline="#374151", width=max(2, r["t_skin"] * k))
-        cells_x = [(0.0, w.fs), (w.fs, w.rs), (w.rs, 1.0)]
-        # reinforcement strips
+        s, ox, oz = self.view
+        X = lambda x: ox + x * s
+        Z = lambda z: oz - z * s
+        flat = lambda pts: [v for x, z in pts for v in (X(x), Z(z))]
+        up, lo = wing.smooth_airfoil(w.airfoil, 160)
+        zu = lambda x: wing._interp(up, x)
+        zl = lambda x: wing._interp(lo, x)
+
+        def slope(surf, x):
+            h = 1e-4
+            return math.atan((wing._interp(surf, x + h) - wing._interp(surf, x - h)) / (2 * h))
+
+        # skin thickness along the chord (thicker over the reinforcement strips)
+        strips = []
         if zone["reinf"]:
             d1, d2 = zone["d_reinf"][0] / r["c"], zone["d_reinf"][1] / r["c"]
             ds1, ds2 = zone["d_side"][0] / r["c"], zone["d_side"][1] / r["c"]
-            for xc, d in ((w.fs + ds1 / 2, d1), (w.rs - ds2 / 2, d2)):
-                for surf in (up, lo):
-                    seg = [(x, z) for x, z in surf if xc - d / 2 <= x <= xc + d / 2]
-                    zs = [wing._interp(surf, xc - d / 2)] + [z for _, z in seg] + [wing._interp(surf, xc + d / 2)]
-                    xs = [xc - d / 2] + [x for x, _ in seg] + [xc + d / 2]
-                    c.create_line(*[v for x, z in zip(xs, zs) for v in (X(x), Z(z))], fill="#1E3A8A",
-                                  width=max(3, r["t_skin_reinf"] * k))
-        # spars: web between the caps, caps, side caps
-        for i, (xs, t, cu, cl, side, sign) in enumerate(((w.fs, r["t_spar_1"], r["t_cap_1_u"], r["t_cap_1_l"],
-                                                          r["t_side_cap_1"], 1),
-                                                         (w.rs, r["t_spar_2"], r["t_cap_2_u"], r["t_cap_2_l"],
-                                                          r["t_side_cap_2"], -1)), start=1):
-            up_, low_ = r[f"spar_{i}_up"], r[f"spar_{i}_low"]
-            fu, fl = r[f"foam_{i}_up"], r[f"foam_{i}_low"]
-            rect(xs - t / 2, xs + t / 2, fl, fu, fill="#FDBA74", outline="#C2410C")
-            rect(xs - t / 2, xs + t / 2, fu, up_, fill="#2563EB", outline="#1E3A8A")
-            rect(xs - t / 2, xs + t / 2, low_, fl, fill="#2563EB", outline="#1E3A8A")
+            strips = [(w.fs + ds1 / 2 - d1 / 2, w.fs + ds1 / 2 + d1 / 2), (w.rs - ds2 / 2 - d2 / 2, w.rs - ds2 / 2 + d2 / 2)]
+        t_skin = lambda x: r["t_skin_reinf"] if any(a <= x <= b for a, b in strips) else r["t_skin"]
+
+        def band(surf, x0, x1, off, thick, n=24):
+            """Layer under the skin between x0 and x1: from depth off(x) to off(x) + thick, measured
+            normal to the surface (as t/cos(slope) in the analysis)."""
+            sign = -1 if surf is up else 1
+            xs = [x0 + (x1 - x0) * i / (n - 1) for i in range(n)]
+            outer, inner = [], []
+            for x in xs:
+                cs = math.cos(slope(surf, x))
+                z = wing._interp(surf, x)
+                outer.append((x, z + sign * off(x) / cs))
+                inner.append((x, z + sign * (off(x) + thick) / cs))
+            return outer + inner[::-1]
+
+        # skin: nested contours offset normal to the surface (sandwich skin: face / foam core / face)
+        contour = list(reversed(up)) + lo[1:]
+        n_up = len(up)
+
+        def offset(t):
+            pts = []
+            for i, (x, z) in enumerate(contour):
+                xa, za = contour[max(i - 1, 0)]
+                xb, zb = contour[min(i + 1, len(contour) - 1)]
+                tx, tz = xb - xa, zb - za
+                L = math.hypot(tx, tz) or 1.0
+                pts.append((x - tz / L * t, z + tx / L * t))
+            # cut the crossed part at the thin trailing edge
+            iu, il = pts[:n_up][::-1], pts[n_up - 1:]
+            il_sorted = sorted(il)
+            x_end = 1.0
+            for x, z in iu[::-1]:
+                if z > wing._interp(il_sorted, x):
+                    x_end = x
+                    break
+            iu = [p for p in iu if p[0] <= x_end]
+            il = [p for p in il if p[0] <= x_end]
+            return iu[::-1] + il
+
+        core_skin = zone["skin"]["core"] / r["c"]
+        face = (r["t_skin"] - core_skin) / 2
+        c.create_polygon(*flat(contour), fill=self.SKIN, outline=self.SKIN)
+        if core_skin > 0:
+            c.create_polygon(*flat(offset(face)), fill=self.SKIN_CORE, outline="")
+            c.create_polygon(*flat(offset(face + core_skin)), fill=self.SKIN, outline="")
+        c.create_polygon(*flat(offset(r["t_skin"])), fill="#FFFFFF", outline="")
+        for a, b in strips:
+            # over the strips the sandwich skin is replaced by the solid reinforcement laminate
+            for surf in (up, lo):
+                c.create_polygon(*flat(band(surf, a, b, lambda x: 0.0, r["t_skin"] * 1.02)), fill="#FFFFFF",
+                                 outline="")
+                c.create_polygon(*flat(band(surf, a, b, lambda x: 0.0, r["t_skin_reinf"])), fill=self.REINF,
+                                 outline=self.REINF)
+        cells_x = [(0.0, w.fs), (w.fs, w.rs), (w.rs, 1.0)]
+        # spars: web (sandwich) between the caps, caps and side caps following the skin
+        for i, (xs, sign) in enumerate(((w.fs, 1), (w.rs, -1)), start=1):
+            t = r[f"t_spar_{i}"]
+            cu, cl, side = r[f"t_cap_{i}_u"], r[f"t_cap_{i}_l"], r[f"t_side_cap_{i}"]
+            a, b = xs - t / 2, xs + t / 2
+            cap_u = band(up, a, b, t_skin, cu, n=6)
+            cap_l = band(lo, a, b, t_skin, cl, n=6)
+            # web: from the bottom of the upper cap to the top of the lower cap
+            web_top = cap_u[len(cap_u) // 2:][::-1]
+            web_bot = cap_l[len(cap_l) // 2:][::-1]
+            c.create_polygon(*flat(web_top + web_bot[::-1]), fill=self.FACE, outline=self.CAP)
+            core = zone[f"spar_{i}"]["core"] / r["c"]
+            if core > 0:
+                ztop = min(z for _, z in web_top) - 0.0
+                zbot = max(z for _, z in web_bot)
+                c.create_rectangle(X(xs - core / 2), Z(ztop), X(xs + core / 2), Z(zbot), fill=self.FOAM, outline="")
+            c.create_polygon(*flat(cap_u), fill=self.CAP, outline=self.CAP)
+            c.create_polygon(*flat(cap_l), fill=self.CAP, outline=self.CAP)
             d_side = zone["d_side"][i - 1] / r["c"]
-            x0, x1 = (xs + t / 2, xs + t / 2 + d_side) if sign > 0 else (xs - t / 2 - d_side, xs - t / 2)
-            rect(x0, x1, up_ - side, up_, fill="#93C5FD", outline="#1E3A8A")
-            rect(x0, x1, low_, low_ + side, fill="#93C5FD", outline="#1E3A8A")
-        # axes and centres
+            x0, x1 = (b, b + d_side) if sign > 0 else (a - d_side, a)
+            for surf in (up, lo):
+                c.create_polygon(*flat(band(surf, x0, x1, t_skin, side)), fill=self.SIDE, outline=self.CAP)
+        # outline of the airfoil on top
+        c.create_line(*flat(contour), fill="#111827", width=1)
+        # neutral axis and centres
         c.create_line(X(0) - 10, Z(r["z_E"]), X(1) + 10, Z(r["z_E"]), fill="#6B7280", dash=(5, 4))
         c.create_text(X(1) + 8, Z(r["z_E"]) - 8, text="neutral axis", anchor="e", fill=theme.MUTED,
                       font=("TkDefaultFont", 8))
@@ -390,22 +515,30 @@ class ViewerPanel(Panel):
         c.create_line(xc - 6, zc + 6, xc + 6, zc - 6, fill="#047857", width=3)
         c.create_text(xc + 10, zc + 14, text="C  centre of mass", anchor="w", fill="#047857",
                       font=("TkDefaultFont", 9, "bold"))
+        zlow = min(z for _, z in lo)
         for i, (a, b) in enumerate(cells_x, start=1):
             label = f"cell {i}"
             if self.show_q.get():
                 label += f"\nq{i} = {r[f'q{i}']:.4g} N/m"
-            c.create_text(X((a + b) / 2), H - 34, text=label, fill=theme.TEXT, font=("TkDefaultFont", 9),
+            c.create_text(X((a + b) / 2), Z(zlow) + 26, text=label, fill=theme.TEXT, font=("TkDefaultFont", 9),
                           justify="center")
-        legend = [("skin", "#374151"), ("spar web (foam sandwich)", "#C2410C"), ("spar caps", "#2563EB"),
-                  ("side caps", "#60A5FA")] + ([("reinforcement strips", "#1E3A8A")] if zone["reinf"] else [])
-        x = 30
+        # legend and caption (fixed on the canvas)
+        W, H = max(c.winfo_width(), 400), max(c.winfo_height(), 200)
+        legend = [("skin", self.SKIN), ("skin core", self.SKIN_CORE), ("web faces", self.FACE),
+                  ("web core", self.FOAM), ("spar caps", self.CAP), ("side caps", self.SIDE)] + \
+                 ([("skin reinforcement", self.REINF)] if zone["reinf"] else [])
+        c.create_rectangle(0, 0, W, 28, fill=theme.PANEL_BG, outline="")
+        x = 10
         for text, color in legend:
             c.create_rectangle(x, 10, x + 12, 22, fill=color, outline="")
             item = c.create_text(x + 16, 16, text=text, anchor="w", fill=theme.TEXT, font=("TkDefaultFont", 9))
-            x = c.bbox(item)[2] + 16
-        if self.show_q.get():
-            c.create_text(W - 10, H - 8, text="shear flows for a torque T = 1 N·m", anchor="e",
-                          fill=theme.MUTED, font=("TkDefaultFont", 8))
+            x = c.bbox(item)[2] + 14
+        c.create_rectangle(0, H - 22, W, H, fill=theme.PANEL_BG, outline="")
+        c.create_text(10, H - 6, anchor="sw", fill=theme.MUTED, font=("TkDefaultFont", 8),
+                      text=f"y = {r['y']:.3f} m  ·  chord {r['c'] * 1000:.0f} mm  ·  "
+                           f"{wing.ZONE_NAMES[wing.zone_of(r['y'])]}  ·  true scale  ·  "
+                           "mouse wheel: zoom, drag: pan, double-click: fit" +
+                           ("  ·  q = shear flows for a torque T = 1 N·m" if self.show_q.get() else ""))
 
     def default_explanation(self):
         return None

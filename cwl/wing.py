@@ -69,6 +69,78 @@ def airfoil_points(name):
     return naca4(name)
 
 
+def _spline(ts, vs, tq):
+    """Natural cubic spline through (ts, vs), evaluated at the sorted parameters tq."""
+    n = len(ts)
+    h = [ts[i + 1] - ts[i] for i in range(n - 1)]
+    # tridiagonal system for the second derivatives m (m0 = mn = 0)
+    a, b, c, d = [0.0] * n, [1.0] * n, [0.0] * n, [0.0] * n
+    for i in range(1, n - 1):
+        a[i], b[i], c[i] = h[i - 1], 2 * (h[i - 1] + h[i]), h[i]
+        d[i] = 6 * ((vs[i + 1] - vs[i]) / h[i] - (vs[i] - vs[i - 1]) / h[i - 1])
+    for i in range(1, n):
+        f = a[i] / b[i - 1]
+        b[i] -= f * c[i - 1]
+        d[i] -= f * d[i - 1]
+    m = [0.0] * n
+    m[-1] = d[-1] / b[-1]
+    for i in range(n - 2, -1, -1):
+        m[i] = (d[i] - c[i] * m[i + 1]) / b[i]
+    out, j = [], 0
+    for t in tq:
+        while j < n - 2 and t > ts[j + 1]:
+            j += 1
+        u0, u1 = ts[j + 1] - t, t - ts[j]
+        out.append(m[j] * u0 ** 3 / (6 * h[j]) + m[j + 1] * u1 ** 3 / (6 * h[j])
+                   + (vs[j] / h[j] - m[j] * h[j] / 6) * u0 + (vs[j + 1] / h[j] - m[j + 1] * h[j] / 6) * u1)
+    return out
+
+
+_SMOOTH_CACHE = {}
+
+
+def smooth_airfoil(name, n=120):
+    """Smooth contour of an airfoil for drawing: (upper, lower) with n points each, x ascending,
+    both starting at the leading edge. A cubic spline through the airfoil points (parameter =
+    centripetal arc length) rounds the leading edge; the analysis itself keeps the linear
+    interpolation of the MATLAB code."""
+    key = (name, n)
+    if key in _SMOOTH_CACHE:
+        return _SMOOTH_CACHE[key]
+    up, lo = airfoil_points(name)
+    pts = list(reversed(up)) + lo[1:] if abs(up[0][0] - lo[0][0]) < 1e-12 and abs(up[0][1] - lo[0][1]) < 1e-12 \
+        else list(reversed(up)) + lo
+    ts = [0.0]
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+        ts.append(ts[-1] + max(math.hypot(x1 - x0, z1 - z0), 1e-9) ** 0.5)
+    i_le = min(range(len(pts)), key=lambda i: pts[i][0])
+    t_le = ts[i_le]
+
+    def side(t0, t1):
+        # cosine spacing: dense at the leading edge (t_le) and at the trailing edge
+        tq = [t0 + (t1 - t0) * (1 - math.cos(math.pi * i / (n - 1))) / 2 for i in range(n)]
+        order = sorted(range(n), key=lambda i: tq[i])
+        ta = [tq[i] for i in order]
+        xs, zs = _spline(ts, [p[0] for p in pts], ta), _spline(ts, [p[1] for p in pts], ta)
+        res = [None] * n
+        for k, i in enumerate(order):
+            res[i] = (xs[k], zs[k])
+        return res
+
+    upper = side(t_le, ts[0])            # from the leading edge to the trailing edge
+    lower = side(t_le, ts[-1])
+    upper[0] = lower[0] = pts[i_le]
+    res = (upper, lower)
+    _SMOOTH_CACHE[key] = res
+    return res
+
+
+def section_outline(name, n=60):
+    """Closed outline for 3D drawing: trailing edge -> upper -> leading edge -> lower -> trailing edge."""
+    up, lo = smooth_airfoil(name, n)
+    return list(reversed(up)) + lo[1:]
+
+
 def airfoil_info(name):
     """Max thickness and max camber (fractions of chord) with their positions."""
     up, lo = airfoil_points(name)
