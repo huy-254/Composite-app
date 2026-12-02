@@ -40,7 +40,8 @@ Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Expla
 Bộ cài Windows (không cần cài Python) - G5:
 - Mỗi lần đẩy code lên GitHub, workflow "Build Windows package" (.github/workflows)
   chạy kiểm thử trên Windows, đóng gói và tạo file CompositeWingLab-windows.zip
-  (tải ở trang Actions › lần chạy › Artifacts). Gắn tag v1.0 sẽ tạo Release kèm file zip.
+  (tải ở trang Actions › lần chạy › Artifacts). Tạo Release trên GitHub (Releases ›
+  Draft a new release › tag v1.0 › Publish) thì workflow tự gắn file zip vào Release.
 - Tự đóng gói trên máy Windows: packaging\build_windows.bat
   -> dist\CompositeWingLab\CompositeWingLab.exe (sao chép cả thư mục CompositeWingLab)
 - Kiểm tra một máy đã cài: CompositeWingLab.exe --selftest report.txt

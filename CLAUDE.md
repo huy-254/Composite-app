@@ -7,7 +7,7 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 ## Trạng thái (02/12/2026)
 - G1–G5 xong, trên nhánh `claude/tender-cannon-vx8vi3` (chưa gộp vào `main`, chưa có pull request).
 - GitHub Actions `.github/workflows/build-windows.yml` build bộ cài Windows mỗi lần push
-  (artifact `CompositeWingLab-windows`); tag `v*` tạo Release. Chưa tạo tag/Release nào.
+  (artifact `CompositeWingLab-windows`); publish một Release trên GitHub → workflow gắn file zip vào Release. Phiên Claude không tạo được Release (bị chặn), người dùng tự tạo trên web.
 - Kiểm thử: `python -m unittest discover tests` (36 test). Selftest: `python app.py --selftest`.
 
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
@@ -30,7 +30,7 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 
 ## Việc còn mở
 - Người dùng gửi kết quả MATLAB để đối chiếu G3/G4.
-- Hỏi người dùng có tạo Release (tag v1.0) và pull request gộp vào `main` không.
+- Release v1.0: người dùng tự tạo trên GitHub (đã hướng dẫn). Pull request gộp vào `main`: chưa hỏi lại.
 - Thử bộ cài với học viên ở phòng thí nghiệm.
 
 ## Lưu ý kỹ thuật
