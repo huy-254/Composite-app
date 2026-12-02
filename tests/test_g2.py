@@ -76,6 +76,24 @@ class GeometryTests(unittest.TestCase):
         self.assertTrue(all(b[0] > a[0] for a, b in zip(up, up[1:])))
         self.assertTrue(all(b[0] > a[0] for a, b in zip(lo, lo[1:])))
 
+    def test_other_airfoil_families(self):
+        # NACA 23012: max camber 1.83 % near 15 % chord (Abbott & von Doenhoff)
+        info = wing.airfoil_info("NACA 23012")
+        self.assertAlmostEqual(info["t_max"], 0.12, delta=0.002)
+        self.assertAlmostEqual(info["camber"], 0.0183, delta=0.0005)
+        self.assertAlmostEqual(info["x_camber"], 0.15, delta=0.02)
+        # reflexed mean line: concave upwards near the trailing edge (the standard one is straight there)
+        def curvature(name):
+            up, lo = wing.airfoil_points(name)
+            c = [(wing._interp(up, x) + wing._interp(lo, x)) / 2 for x in (0.9, 0.95, 1.0)]
+            return c[0] - 2 * c[1] + c[2]
+        self.assertGreater(curvature("NACA 23112"), 1e-4)
+        self.assertAlmostEqual(curvature("NACA 23012"), 0.0, delta=2e-5)
+        for name, (t, f) in wing.JOUKOWSKI.items():
+            info = wing.airfoil_info(name)
+            self.assertAlmostEqual(info["t_max"], t, delta=0.001, msg=name)
+            self.assertAlmostEqual(info["camber"], f, delta=0.001, msg=name)
+
     def test_section_runs_for_every_airfoil(self):
         for name in wing.AIRFOILS:
             g = wing.default_geometry()

@@ -164,24 +164,38 @@ class GeometryPanel(Panel):
 
 
 class AirfoilPanel(Panel):
+    """Clicking an airfoil in the list only previews it; 'Choose this airfoil' makes it the wing airfoil."""
+
     def __init__(self, parent, app):
         super().__init__(parent, app, "3  Wing Geometry › Airfoil")
+        self.choose_btn = self.add_action("Choose this airfoil", self._choose, accent=True)
+        self.current = self.project.geometry.get("airfoil", wing.SAMPLE_AIRFOIL)
+        self.preview = self.current
         left = ttk.LabelFrame(self.body, text="AIRFOILS", padding=8)
         left.pack(side="left", fill="y", padx=(0, 16))
-        self.listbox = tk.Listbox(left, height=16, width=24, exportselection=False, activestyle="none",
-                                  selectbackground=theme.ACCENT_BG, selectforeground="#1E3A8A",
-                                  highlightthickness=0, relief="flat")
-        for name in wing.AIRFOILS:
-            self.listbox.insert("end", name)
-        self.listbox.pack(fill="y", expand=True)
-        current = self.project.geometry.get("airfoil", wing.SAMPLE_AIRFOIL)
-        if current in wing.AIRFOILS:
-            i = wing.AIRFOILS.index(current)
-            self.listbox.selection_set(i)
-            self.listbox.see(i)
-        self.listbox.bind("<<ListboxSelect>>", lambda e: self._select())
+        self.list = ttk.Treeview(left, show="tree", selectmode="browse", height=18)
+        self.list.column("#0", width=250)
+        sb = ttk.Scrollbar(left, orient="vertical", command=self.list.yview)
+        self.list.configure(yscrollcommand=sb.set)
+        self.list.pack(side="left", fill="y", expand=True)
+        sb.pack(side="left", fill="y")
+        self.list.tag_configure("family", font=("TkDefaultFont", 10, "bold"))
+        self.list.tag_configure("current", foreground="#1D4ED8", font=("TkDefaultFont", 10, "bold"))
+        for fam, names in wing.AIRFOIL_FAMILIES:
+            fid = "fam:" + fam
+            self.list.insert("", "end", iid=fid, text=fam, open=True, tags=("family",))
+            for name in names:
+                self.list.insert(fid, "end", iid=name, text=name)
+        self._mark_current()
+        if self.list.exists(self.current):
+            self.list.selection_set(self.current)
+            self.list.see(self.current)
+        self.list.bind("<<TreeviewSelect>>", lambda e: self._select())
+        self.list.bind("<Double-1>", lambda e: self._choose())
         right = ttk.Frame(self.body)
         right.pack(side="left", fill="both", expand=True)
+        self.state = ttk.Label(right, text="", style="Value.TLabel")
+        self.state.pack(anchor="w", pady=(0, 6))
         box = ttk.LabelFrame(right, text="PREVIEW", padding=8)
         box.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(box, height=260, background=theme.PANEL_BG, highlightthickness=0)
@@ -189,22 +203,45 @@ class AirfoilPanel(Panel):
         self.canvas.bind("<Configure>", lambda e: self._draw())
         self.info = ttk.Label(right, text="", justify="left")
         self.info.pack(anchor="w", pady=(10, 0))
+        self._update_state()
+
+    def _mark_current(self):
+        for _, names in wing.AIRFOIL_FAMILIES:
+            for name in names:
+                cur = name == self.current
+                self.list.item(name, text=("✓ " if cur else "    ") + name, tags=("current",) if cur else ())
+
+    def _update_state(self):
+        same = self.preview == self.current
+        self.state.configure(text=f"Wing airfoil: {self.current}" +
+                             ("" if same else f"     ·     previewing {self.preview}"))
+        self.choose_btn.state(["disabled"] if same else ["!disabled"])
 
     def _select(self):
-        sel = self.listbox.curselection()
-        if not sel:
+        sel = self.list.selection()
+        if not sel or sel[0].startswith("fam:"):
             return
-        self.project.geometry["airfoil"] = wing.AIRFOILS[sel[0]]
-        self.app.mark_dirty()
-        self.app.refresh_marks()
+        self.preview = sel[0]
+        self._update_state()
         self._draw()
         self.explain(self.default_explanation())
+
+    def _choose(self):
+        if self.preview == self.current:
+            return
+        self.current = self.preview
+        self.project.geometry["airfoil"] = self.current
+        self.app.mark_dirty()
+        self.app.refresh_marks()
+        self._mark_current()
+        self._update_state()
+        self.app.set_status(f"Wing airfoil: {self.current}. Run the section analysis again to update the results.")
 
     def _draw(self):
         c = self.canvas
         c.delete("all")
-        name = self.project.geometry.get("airfoil", wing.SAMPLE_AIRFOIL)
-        up, lo = wing.airfoil_points(name)
+        name = self.preview
+        up, lo = wing.smooth_airfoil(name, 160)
         W, H = max(c.winfo_width(), 300), max(c.winfo_height(), 150)
         k = (W - 60) / 1.0
         z0 = H / 2 + 0.02 * k
@@ -235,14 +272,39 @@ class AirfoilPanel(Panel):
         self.info.configure(text="\n".join(lines))
 
     def default_explanation(self):
-        name = self.project.geometry.get("airfoil", "")
-        if name.startswith("NACA"):
+        name = getattr(self, "preview", self.project.geometry.get("airfoil", ""))
+        fam = wing.airfoil_family(name)
+        thick = ("f", "z_t = 5t·(0.2969√x − 0.1260x − 0.3516x² + 0.2843x³ − 0.1015x⁴)")
+        if fam == "NACA 4-digit":
             d = name.split()[1]
-            return [("h", f"{name}"),
+            return [("h", name),
                     ("p", f"NACA 4-digit series: {d[0]} = max camber {d[0]} % chord, {d[1]} = its position at "
-                          f"{int(d[1]) * 10} % chord, {d[2:]} = max thickness {int(d[2:])} % chord."),
-                    ("f", "z_t = 5t·(0.2969√x − 0.1260x − 0.3516x² + 0.2843x³ − 0.1015x⁴)"),
-                    ("p", "The thickness z_t is laid off perpendicular to the camber line (dashed).")]
+                          f"{int(d[1]) * 10} % chord, {d[2:]} = max thickness {int(d[2:])} % chord."), thick,
+                    ("p", "The thickness z_t is laid off perpendicular to the camber line (dashed); the camber "
+                          "line is two parabolas joined at the point of max camber.")]
+        if fam.startswith("NACA 5-digit"):
+            d = name.split()[1]
+            text = [("h", name),
+                    ("p", f"NACA 5-digit series LPQTT: L = {d[0]} → design lift coefficient {0.15 * int(d[0]):.2f}; "
+                          f"P = {d[1]} → max camber at about {int(d[1]) * 5} % chord; Q = {d[2]} → "
+                          f"{'reflexed' if d[2] == '1' else 'standard'} mean line; TT = {d[3:]} → max thickness "
+                          f"{int(d[3:])} % chord."),
+                    ("p", "Same thickness as the 4-digit series, with a cubic camber line that puts the max camber "
+                          "further forward (higher max lift):"), thick,
+                    ("f", "z_c = k1/6·(x³ − 3m·x² + m²(3 − m)·x)  for x < m,     z_c = k1·m³/6·(1 − x)  for x ≥ m"
+                     if d[2] == "0" else
+                     "z_c = k1/6·[(x − m)³ − r(1 − m)³x − m³x + m³]  for x < m\n"
+                     "z_c = k1/6·[r(x − m)³ − r(1 − m)³x − m³x + m³]  for x ≥ m,     r = k2/k1")]
+            if d[2] == "1":
+                text.append(("p", "Reflexed mean line: the rear of the camber line bends upwards so that the "
+                                  "pitching moment about the quarter chord is nearly zero (tailless wings)."))
+            return text
+        if fam == "Joukowski":
+            return [("h", name),
+                    ("p", "A theoretical airfoil from potential-flow theory: the conformal map ζ = z + 1/z turns a "
+                          "circle through z = 1 into an airfoil with a cusped trailing edge. Moving the circle "
+                          "centre left (ε) gives thickness, moving it up (δ) gives camber."),
+                    ("f", "circle: z = (−ε + iδ) + R·e^(iθ),   R = |1 + ε − iδ|,   ζ = z + 1/z")]
         return [("h", wing.SAMPLE_AIRFOIL),
                 ("p", "The airfoil of the sample wing (upper_point.dat, lower_point.dat). Choose it to compare the "
                       "results with the MATLAB code.")]

@@ -23,8 +23,26 @@ SAMPLE_LOWER = [(0, 0), (10, -19.36), (20, -27.84), (40, -38.24), (60, -44.96), 
                 (560, -26.8), (640, -18.48), (720, -10.16), (760, -5.92), (800, -1.76)]
 SAMPLE_AIRFOIL = "Sample wing airfoil"
 NACA_LIST = ["NACA 0009", "NACA 0012", "NACA 0015", "NACA 0018", "NACA 2410", "NACA 2412", "NACA 2415",
-             "NACA 2418", "NACA 4412", "NACA 4415", "NACA 4418", "NACA 6412"]
-AIRFOILS = [SAMPLE_AIRFOIL] + NACA_LIST
+             "NACA 2418", "NACA 4412", "NACA 4415", "NACA 4418", "NACA 4421", "NACA 6412"]
+NACA5_LIST = ["NACA 23012", "NACA 23015", "NACA 23018", "NACA 23021", "NACA 24012"]
+NACA5_REFLEX_LIST = ["NACA 22112", "NACA 23112", "NACA 24112"]
+# Joukowski airfoils: name -> (thickness, camber) as fractions of chord
+JOUKOWSKI = {"Joukowski 12 % thick": (0.12, 0.0), "Joukowski 12 % thick, 2 % camber": (0.12, 0.02),
+             "Joukowski 15 % thick, 4 % camber": (0.15, 0.04)}
+# families shown in the airfoil list
+AIRFOIL_FAMILIES = [("Sample wing", ["Sample wing airfoil"]),
+                    ("NACA 4-digit", NACA_LIST),
+                    ("NACA 5-digit", NACA5_LIST),
+                    ("NACA 5-digit, reflexed", NACA5_REFLEX_LIST),
+                    ("Joukowski", list(JOUKOWSKI))]
+AIRFOILS = [name for _, names in AIRFOIL_FAMILIES for name in names]
+
+
+def airfoil_family(name):
+    for fam, names in AIRFOIL_FAMILIES:
+        if name in names:
+            return fam
+    return ""
 
 
 def sample_airfoil():
@@ -34,25 +52,117 @@ def sample_airfoil():
     return up, lo
 
 
-def naca4(code, n=121):
-    """NACA 4-digit airfoil (closed trailing edge not enforced), cosine spacing."""
-    digits = code.replace("NACA", "").strip()
-    m, p, t = int(digits[0]) / 100, int(digits[1]) / 10, int(digits[2:]) / 100
+def _naca_thickness(x, t):
+    """Half thickness of the NACA 4- and 5-digit series."""
+    return 5 * t * (0.2969 * math.sqrt(x) - 0.1260 * x - 0.3516 * x**2 + 0.2843 * x**3 - 0.1015 * x**4)
+
+
+def _naca_surfaces(camber, t, n=121):
+    """Upper and lower surfaces from a camber line function camber(x) -> (yc, dyc/dx)."""
     up, lo = [], []
     for i in range(n):
         x = (1 - math.cos(math.pi * i / (n - 1))) / 2
-        yt = 5 * t * (0.2969 * math.sqrt(x) - 0.1260 * x - 0.3516 * x**2 + 0.2843 * x**3 - 0.1015 * x**4)
-        if m == 0 or p == 0:
-            yc, dyc = 0.0, 0.0
-        elif x < p:
-            yc, dyc = m / p**2 * (2 * p * x - x**2), 2 * m / p**2 * (p - x)
-        else:
-            yc, dyc = m / (1 - p)**2 * ((1 - 2 * p) + 2 * p * x - x**2), 2 * m / (1 - p)**2 * (p - x)
+        yt = _naca_thickness(x, t)
+        yc, dyc = camber(x)
         th = math.atan(dyc)
         up.append((x - yt * math.sin(th), yc + yt * math.cos(th)))
         lo.append((x + yt * math.sin(th), yc - yt * math.cos(th)))
     clip = lambda pts: sorted((min(max(x, 0.0), 1.0), z) for x, z in pts)
     return _monotonic(clip(up)), _monotonic(clip(lo))
+
+
+def naca4(code, n=121):
+    """NACA 4-digit airfoil (closed trailing edge not enforced), cosine spacing."""
+    digits = code.replace("NACA", "").strip()
+    m, p, t = int(digits[0]) / 100, int(digits[1]) / 10, int(digits[2:]) / 100
+
+    def camber(x):
+        if m == 0 or p == 0:
+            return 0.0, 0.0
+        if x < p:
+            return m / p**2 * (2 * p * x - x**2), 2 * m / p**2 * (p - x)
+        return m / (1 - p)**2 * ((1 - 2 * p) + 2 * p * x - x**2), 2 * m / (1 - p)**2 * (p - x)
+    return _naca_surfaces(camber, t, n)
+
+
+# NACA 5-digit mean lines for a design lift coefficient of 0.3 (first digit 2):
+# position of max camber p -> (m, k1) standard, (m, k1, k2/k1) reflexed
+NACA5_STANDARD = {0.05: (0.0580, 361.400), 0.10: (0.1260, 51.640), 0.15: (0.2025, 15.957),
+                  0.20: (0.2900, 6.643), 0.25: (0.3910, 3.230)}
+NACA5_REFLEXED = {0.10: (0.1300, 51.990, 0.000764), 0.15: (0.2170, 15.793, 0.00677),
+                  0.20: (0.3180, 6.520, 0.0303), 0.25: (0.4410, 3.191, 0.1355)}
+
+
+def naca5(code, n=121):
+    """NACA 5-digit airfoil LPQTT: design lift coefficient 0.15*L, max camber at P/20 of the chord,
+    Q = 1 reflexed mean line (no pitching moment), TT = thickness in % chord."""
+    d = code.replace("NACA", "").strip()
+    L, P, Q, t = int(d[0]), int(d[1]), int(d[2]), int(d[3:]) / 100
+    scale = L / 2                       # the tables are for a design lift coefficient of 0.3 (L = 2)
+    p = P / 20
+    if Q == 0:
+        m, k1 = NACA5_STANDARD[p]
+
+        def camber(x):
+            if x < m:
+                return (scale * k1 / 6 * (x**3 - 3 * m * x**2 + m**2 * (3 - m) * x),
+                        scale * k1 / 6 * (3 * x**2 - 6 * m * x + m**2 * (3 - m)))
+            return scale * k1 * m**3 / 6 * (1 - x), -scale * k1 * m**3 / 6
+    else:
+        m, k1, r = NACA5_REFLEXED[p]
+
+        def camber(x):
+            if x < m:
+                yc = k1 / 6 * ((x - m)**3 - r * (1 - m)**3 * x - m**3 * x + m**3)
+                dy = k1 / 6 * (3 * (x - m)**2 - r * (1 - m)**3 - m**3)
+            else:
+                yc = k1 / 6 * (r * (x - m)**3 - r * (1 - m)**3 * x - m**3 * x + m**3)
+                dy = k1 / 6 * (3 * r * (x - m)**2 - r * (1 - m)**3 - m**3)
+            return scale * yc, scale * dy
+    return _naca_surfaces(camber, t, n)
+
+
+def _joukowski_raw(eps, delta, n=801):
+    """Joukowski transform zeta = z + 1/z of a circle through z = 1 with centre (-eps, delta).
+    Returns the contour normalised to chord 1, leading edge at x = 0, as (upper, lower)."""
+    import cmath
+    c0 = complex(-eps, delta)
+    R = abs(1 - c0)
+    beta = math.asin(delta / R)
+    pts = []
+    for i in range(n):
+        th = -beta + 2 * math.pi * i / (n - 1)          # starts at the trailing edge z = 1
+        z = c0 + R * cmath.exp(1j * th)
+        w = z + 1 / z
+        pts.append((w.real, w.imag))
+    i_le = min(range(n), key=lambda i: pts[i][0])
+    x_le, z_le = pts[i_le]
+    x_te, z_te = pts[0]
+    ang = math.atan2(z_te - z_le, x_te - x_le)
+    ch = math.hypot(x_te - x_le, z_te - z_le)
+    ca, sa = math.cos(-ang), math.sin(-ang)
+    norm = [(((x - x_le) * ca - (z - z_le) * sa) / ch, ((x - x_le) * sa + (z - z_le) * ca) / ch) for x, z in pts]
+    upper = sorted(norm[:i_le + 1])
+    lower = sorted(norm[i_le:])
+    return _monotonic(upper), _monotonic(lower)
+
+
+def joukowski(name):
+    """Joukowski airfoil with the thickness and camber listed in JOUKOWSKI (circle centre found by
+    a few secant steps on the thickness and the camber)."""
+    t_goal, f_goal = JOUKOWSKI[name]
+    eps, delta = t_goal / 1.3, 2 * f_goal
+    for _ in range(30):
+        up, lo = _joukowski_raw(eps, delta)
+        xs = [i / 200 for i in range(1, 200)]
+        th = max(_interp(up, x) - _interp(lo, x) for x in xs)
+        cam = max((_interp(up, x) + _interp(lo, x)) / 2 for x in xs)
+        if abs(th - t_goal) < 1e-5 and abs(cam - f_goal) < 1e-5:
+            break
+        eps *= (t_goal / th) ** 0.7                                   # damped: the two goals interact
+        delta = delta * (f_goal / cam) ** 0.7 if cam > 1e-9 and f_goal > 0 else 0.0
+    xs = [(1 - math.cos(math.pi * i / 120)) / 2 for i in range(121)]     # 121 points, as the NACA airfoils
+    return [(x, _interp(up, x)) for x in xs], [(x, _interp(lo, x)) for x in xs]
 
 
 def _monotonic(pts):
@@ -63,10 +173,20 @@ def _monotonic(pts):
     return out
 
 
+_AIRFOIL_CACHE = {}
+
+
 def airfoil_points(name):
     if name == SAMPLE_AIRFOIL:
         return sample_airfoil()
-    return naca4(name)
+    if name not in _AIRFOIL_CACHE:
+        if name in JOUKOWSKI:
+            _AIRFOIL_CACHE[name] = joukowski(name)
+        elif len(name.replace("NACA", "").strip()) == 5:
+            _AIRFOIL_CACHE[name] = naca5(name)
+        else:
+            _AIRFOIL_CACHE[name] = naca4(name)
+    return _AIRFOIL_CACHE[name]
 
 
 def _spline(ts, vs, tq):
