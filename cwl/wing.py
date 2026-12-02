@@ -346,8 +346,8 @@ SAMPLE_ZONES = [
     # zone 1: skin 1woven/1UD/F10/1UD/1woven, front caps 28W/108UD
     _zone(_stack(W + [0.0, 0.0] + W, core_at=3, core_t=0.010), 0.010, False, 0.029, 27, 27, 4, 3,
           0.015, 5, 0.012, 0.010),
-    # zone 2: skin 1woven/F10/1woven, upper front cap 15W/56UD, lower 12W/44UD
-    _zone(_sandwich(W, 0.010), 0.010, False, 0.029, 14, 11, 4, 3, 0.015, 5, 0.012, 0.010),
+    # zone 2: skin 1woven/F10/1woven, upper front cap 17W/64UD = 16(W/4UD)+W, lower 14W/52UD = 13(W/4UD)+W
+    _zone(_sandwich(W, 0.010), 0.010, False, 0.029, 16, 13, 4, 3, 0.015, 5, 0.012, 0.010),
     # outer wing: skin 1woven/F5/1woven with reinforcement strips, front caps 12W/44UD
     _zone(_sandwich(W, 0.005), 0.005, True, 0.015, 11, 11, 2, 2, 0.012, 3, 0.012, 0.005),
 ]

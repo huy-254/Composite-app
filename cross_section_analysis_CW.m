@@ -78,9 +78,9 @@ if y_coord(ii)<1.75 % KV1
     stack = '[repmat([par_UD*ones(1,2) par_UD*ones(1,4)],1,27) par_UD*ones(1,2)]';
     theta_layer_cap_1_u = [repmat([pi/4,-pi/4,0,0,0,0],1,27) [pi/4,-pi/4]];
 elseif y_coord(ii)<=3.75 % KV2
-    %15woven/56UD = 14(woven/4UD)+woven
-    stack = '[repmat([par_UD*ones(1,2) par_UD*ones(1,4)],1,14) par_UD*ones(1,2)]';
-    theta_layer_cap_1_u = [repmat([pi/4,-pi/4,0,0,0,0],1,14) [pi/4,-pi/4]];
+    %17woven/64UD = 16(woven/4UD)+woven
+    stack = '[repmat([par_UD*ones(1,2) par_UD*ones(1,4)],1,16) par_UD*ones(1,2)]';
+    theta_layer_cap_1_u = [repmat([pi/4,-pi/4,0,0,0,0],1,16) [pi/4,-pi/4]];
 else % side wing
     % 12woven/44UD = 11(woven/4UD) + 1woven
     stack = '[repmat([par_UD*ones(1,2) par_UD*ones(1,4)],1,11) par_UD*ones(1,2)]';
@@ -106,9 +106,9 @@ if y_coord(ii)<=1.75 %KV1
     stack = '[repmat([par_UD*ones(1,2) par_UD*ones(1,4)],1,27) par_UD*ones(1,2)]';
     theta_layer_cap_1_l = [repmat([pi/4,-pi/4,0,0,0,0],1,27) [pi/4,-pi/4]];
 elseif y_coord(ii)<=3.75 % Centered wing
-    %12woven/44UD = 11(woven/4UD)+woven
-    stack = '[repmat([par_UD*ones(1,2) par_UD*ones(1,4)],1,11) par_UD*ones(1,2)]';
-    theta_layer_cap_1_l = [repmat([pi/4,-pi/4,0,0,0,0],1,11) [pi/4,-pi/4]];
+    %14woven/52UD = 13(woven/4UD)+woven
+    stack = '[repmat([par_UD*ones(1,2) par_UD*ones(1,4)],1,13) par_UD*ones(1,2)]';
+    theta_layer_cap_1_l = [repmat([pi/4,-pi/4,0,0,0,0],1,13) [pi/4,-pi/4]];
 else % side wing
     % 12woven/44UD = 11(woven/4UD) + 1woven
     stack = '[repmat([par_UD*ones(1,2) par_UD*ones(1,4)],1,11) par_UD*ones(1,2)]';
