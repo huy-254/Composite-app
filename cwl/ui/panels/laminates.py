@@ -254,23 +254,68 @@ class LaminatePanel(Panel):
         return ("table", ["ply", "name", "angle", "t (mm)", "z bottom", "z top"], rows)
 
     def explain_matrix(self, which):
+        """What the matrix means for the laminate (physical meaning of every term), then how it is computed."""
         r = self.lam.results
-        if not r:
-            return [("p", "Press Calculate first.")]
-        common = [("p", "Each ply's stiffness Q is rotated to the laminate axes (Qbar = T⁻¹·Q·T, with engineering "
-                        "shear strain), then summed through the thickness. z is measured from the reference "
-                        f"plane (mid-plane shifted by h0 = {fmt(r['h0'])} mm).")]
+        law = [("p", "The laminate is treated as one plate. Per metre of width, the in-plane forces N (N/m) and "
+                     "the bending moments M (N·m/m) are linked to the mid-plane strains ε⁰ and curvatures κ by:"),
+               ("f", "⎡N⎤   ⎡A  B⎤ ⎡ε⁰⎤        N = (Nx, Ny, Nxy),   ε⁰ = (εx, εy, γxy)\n"
+                     "⎣M⎦ = ⎣B  D⎦ ⎣κ ⎦        M = (Mx, My, Mxy),   κ  = (κx, κy, κxy)")]
+        layout = ("f", "position in the matrix:   [ 11  12  16 ]\n"
+                       "                          [ 12  22  26 ]      1 = x (0° direction), 2 = y, 6 = shear / twist\n"
+                       "                          [ 16  26  66 ]")
         if which == "A":
-            body = [("h", "A — in-plane stiffness"), ("f", "A = Σ Qbar_k · (z_k − z_k−1)"),
-                    ("p", f"Total thickness {fmt(r['thickness'], 5)} mm. A11 = {fmt(r['A'][0][0])} N/m.")]
+            body = [("h", "A — in-plane (membrane) stiffness, N/m"),
+                    ("p", "A says how hard it is to stretch or shear the laminate in its own plane: N = A·ε⁰. "
+                          "It is the plate version of the axial stiffness EA of a bar, per metre of width "
+                          "(for one homogeneous material A = Q·h)."), layout,
+                    ("p", "A11, A22: stretching stiffness along x and along y.  A12: Poisson coupling (pulling "
+                          "along x also changes the force along y).  A66: in-plane shear stiffness.  A16, A26: "
+                          "stretching–shearing coupling — pulling along x makes the laminate shear. They are zero "
+                          "for a balanced layup (every +θ ply has a −θ ply)."),
+                    ("p", "A depends only on the plies and their angles, not on their order through the thickness.")]
+            if r:
+                A = r["A"]
+                bal = abs(A[0][2]) + abs(A[1][2]) <= 1e-6 * A[0][0]
+                body.append(("p", f"This laminate: A11 = {fmt(A[0][0])}, A22 = {fmt(A[1][1])}, A66 = {fmt(A[2][2])} N/m; "
+                                  + ("A16 = A26 = 0 (balanced layup)." if bal else
+                                     f"A16 = {fmt(A[0][2])}, A26 = {fmt(A[1][2])} N/m (not balanced).")))
+            how = ("f", "A = Σ Qbar_k · (z_k − z_k−1)")
         elif which == "B":
-            zero = max(abs(v) for row in r["B"] for v in row) <= 1e-9 * max(abs(v) for row in r["A"] for v in row)
-            body = [("h", "B — coupling stiffness"), ("f", "B = ½ · Σ Qbar_k · (z_k² − z_k−1²)"),
-                    ("p", "B = 0: the layup is symmetric about the reference plane, so stretching and bending "
-                          "are uncoupled." if zero else
-                     "B ≠ 0: the layup is not symmetric about the reference plane, so in-plane loads also bend "
-                     "or twist the laminate.")]
+            body = [("h", "B — coupling stiffness, N"),
+                    ("p", "B couples stretching and bending: with B ≠ 0 an in-plane force also bends or twists "
+                          "the laminate (N = A·ε⁰ + B·κ), and a bending moment also stretches it "
+                          "(M = B·ε⁰ + D·κ). A homogeneous plate has no such coupling."), layout,
+                    ("p", "B11, B22, B12: stretching ↔ bending.  B66: shearing ↔ twisting.  B16, B26: stretching ↔ "
+                          "twisting and shearing ↔ bending."),
+                    ("p", "B = 0 when the layup is symmetric about the mid-plane (same ply, same angle at +z and −z). "
+                          "Unsymmetric laminates warp when they cool down after curing, so structures normally use "
+                          "symmetric layups.")]
+            if r:
+                zero = max(abs(v) for row in r["B"] for v in row) <= 1e-9 * max(abs(v) for row in r["A"] for v in row)
+                body.append(("p", "This laminate: B = 0, stretching and bending are uncoupled." if zero else
+                             f"This laminate: B ≠ 0 (B11 = {fmt(r['B'][0][0])} N): the layup is not symmetric "
+                             "about the reference plane."))
+            how = ("f", "B = ½ · Σ Qbar_k · (z_k² − z_k−1²)")
         else:
-            body = [("h", "D — bending stiffness"), ("f", "D = ⅓ · Σ Qbar_k · (z_k³ − z_k−1³)"),
-                    ("p", f"Plies far from the mid-plane contribute most (z³). D11 = {fmt(r['D'][0][0])} N·m.")]
-        return body + common + [self._z_table()]
+            body = [("h", "D — bending stiffness, N·m"),
+                    ("p", "D says how hard it is to bend or twist the laminate: M = D·κ. It is the plate version of "
+                          "the bending stiffness EI of a beam, per metre of width (for one homogeneous material "
+                          "D = Q·h³/12)."), layout,
+                    ("p", "D11: bending in the x direction (curvature κx).  D22: bending in the y direction.  "
+                          "D12: Poisson coupling of the two curvatures (anticlastic, saddle shape).  D66: twisting "
+                          "stiffness.  D16, D26: bending–twisting coupling — bending along x also twists the "
+                          "laminate. They are not zero even for balanced layups, unless every ±θ pair is at the "
+                          "same distance from the mid-plane."),
+                    ("p", "Plies far from the mid-plane count most (z³): putting the 0° plies outside raises D11, "
+                          "the same reason why a sandwich with a light core is so stiff in bending.")]
+            if r:
+                D = r["D"]
+                body.append(("p", f"This laminate: D11 = {fmt(D[0][0])}, D22 = {fmt(D[1][1])}, D66 = {fmt(D[2][2])} "
+                                  f"N·m; D16 = {fmt(D[0][2])}, D26 = {fmt(D[1][2])} N·m."))
+            how = ("f", "D = ⅓ · Σ Qbar_k · (z_k³ − z_k−1³)")
+        tail = [("h", "How it is computed"), how,
+                ("p", "Each ply's stiffness Q is rotated to the laminate axes (Qbar = T⁻¹·Q·T) and summed through the "
+                      "thickness; z_k is the top of ply k measured from the reference plane.")]
+        if not r:
+            return body + law + tail + [("p", "Press Calculate to see the values of this laminate.")]
+        return body + law + tail + [self._z_table()]
