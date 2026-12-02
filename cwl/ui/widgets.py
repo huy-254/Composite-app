@@ -45,26 +45,22 @@ class FormGrid(ttk.Frame):
 
 
 class Banner(ttk.Label):
-    """One-line message bar: hidden when empty."""
+    """One-line message bar in a strip that is always reserved: when there is no message the strip
+    stays empty, so the layout below never moves when a message appears or disappears."""
 
     def __init__(self, parent, **kw):
-        super().__init__(parent, padding=(10, 5), wraplength=700, **kw)
+        super().__init__(parent, padding=(10, 5), text=" ", anchor="w", **kw)
         self._grid = None
 
     def show(self, text, kind="warn"):
         self.configure(text=text, style={"warn": "Warn.TLabel", "error": "Error.TLabel"}.get(kind, "TLabel"))
-        if self._grid is not None:
-            self.grid(**self._grid)
 
     def hide(self):
-        self.configure(text="")
-        if self._grid is not None:
-            self.grid_remove()
+        self.configure(text=" ", style="TLabel")
 
     def place_grid(self, **opts):
         self._grid = opts
         self.grid(**opts)
-        self.grid_remove()
 
 
 class MatrixView(ttk.LabelFrame):

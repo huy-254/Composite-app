@@ -659,7 +659,7 @@ class DeformationPanel(SolvePanel):
             ttk.Radiobutton(top, text=THEORY_LABEL[t], value=t, variable=self.theory, command=self._show).pack(
                 side="left", padx=4)
         ttk.Label(top, text="   Display scale ×").pack(side="left")
-        cb = ttk.Combobox(top, textvariable=self.scale, values=["1", "2", "5", "10"], width=5, state="readonly")
+        cb = ttk.Combobox(top, textvariable=self.scale, values=["1", "2", "5", "10", "20", "50", "100"], width=5, state="readonly")
         cb.pack(side="left")
         cb.bind("<<ComboboxSelected>>", lambda e: self._show())
         self.summary = ttk.Label(self.body, text="", style="Value.TLabel")
@@ -705,11 +705,17 @@ class DeformationPanel(SolvePanel):
         self.summary.configure(text=f"{THEORY_LABEL[t]}:  largest {label.split()[0]} = {V[i, j]:.5g} m at "
                                     f"y = ±{abs(self.geom.y[j]):.3g} m;  range {V.min():.4g} … {V.max():.4g} m" +
                                     ("   ·   the beam model has no axial (spanwise) displacement" if d == "Y" else ""))
-        X, Z, _, _ = self.geom.shape(dofs, float(self.scale.get()))
+        # deformed shape of this result only: X moves the wing chordwise, Z vertically, total both
+        k = float(self.scale.get())
+        _, _, ux_k, uz_k = self.geom.shape(dofs, k)
+        X = self.geom.X0 + (ux_k if d in ("total", "X") else 0.0)
+        Z = self.geom.Z0 + (uz_k if d in ("total", "Z") else 0.0)
         vmin, vmax = float(V.min()), float(V.max())
         ax = self.geom.draw(fig, X, Z, V, vmin, vmax, label, view=(22, -60), axis=True)
-        ax.set_title(self.TITLES[d] + (f"   (displacements × {self.scale.get()})" if self.scale.get() != "1" else ""),
-                     fontsize=10)
+        shown = {"total": "deformed shape: u_x and u_z", "X": "deformed shape: u_x only",
+                 "Y": "no spanwise displacement in the beam model", "Z": "deformed shape: u_z only"}[d]
+        ax.set_title(f"{self.TITLES[d]}  ({shown}" +
+                     (f", × {self.scale.get()})" if self.scale.get() != "1" else ")"), fontsize=10)
         self.plot.draw()
 
     def default_explanation(self):

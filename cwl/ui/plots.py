@@ -32,10 +32,19 @@ class PlotArea(ttk.Frame):
             bar.update()
             bar.pack(side="bottom", fill="x")
             self.toolbar = bar
-        self.canvas.get_tk_widget().pack(fill="both", expand=True)
+        widget = self.canvas.get_tk_widget()
+        widget.pack(fill="both", expand=True)
+        # Draw only once the widget has its real size: a figure drawn before that appears for a moment
+        # at its default size in the top-left corner and then jumps to the final layout.
+        self._sized = False
+        widget.bind("<Configure>", self._first_size, add="+")
+
+    def _first_size(self, event):
+        if not self._sized and event.width > 20 and event.height > 20:
+            self._sized = True        # matplotlib's own <Configure> handler resizes and redraws the figure
 
     def draw(self):
-        if self.figure is not None:
+        if self.figure is not None and self._sized:
             self.canvas.draw_idle()
 
     def navigating(self):
