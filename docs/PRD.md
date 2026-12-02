@@ -277,6 +277,7 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 | 3 | Hệ số tải `/2*1.3*3.8` và tỉ lệ 80/20 viết cứng trong code | Như trên | Đưa vào thông số F6.6 |
 | 4 | Các giá trị chặn `F_shear = 0.01`, `M_t = 0.1` để tránh chia cho 0 | Kết quả nhỏ vô nghĩa khi tải bằng 0 | Xử lý riêng trường hợp tải bằng 0 |
 | 5 | Khối "Skin bending deflection" luôn cho 0 (q0 = 0), code ghi "đề xuất bỏ" | Không | Bỏ khỏi phần mềm |
+| 6 | `shear_flow.m`: trong 3 phương trình góc xoắn, số hạng dòng cắt hở q_b ở vế phải không chia cho 2A của ngăn (vế trái có chia), trái với Megson eq. 23.10 | Dòng cắt và ứng suất cắt trong vỏ khi chịu lực cắt bị tính nhỏ đi (cánh mẫu: ~10 lần); GJ và tâm cắt không bị ảnh hưởng | **Đã sửa trong phần mềm** (chia cho 2A). Cánh mẫu: SF nhỏ nhất 0.890 → 0.888. Phần ứng suất cắt vì vậy sẽ khác MATLAB gốc |
 
 ---
 
@@ -305,6 +306,7 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 | D8 | Ngôn ngữ giao diện | Tiếng Anh |
 | D9 | LAPACK | Liên kết tĩnh vào `.exe`, máy dùng không cần cài |
 | D10 | Bố cục giao diện | 2 cột cố định: cây mô hình + vùng nội dung (bảng/form hoặc đồ họa); không có bảng nổi; giữ tkinter |
+| D12 | `shear_flow.m` | Sửa lỗi chia 2A trong phần mềm (mục 7, dòng 6) |
 | D11 | Cây mô hình | Icon cho từng mục; mục 4 đổi tên **Structure Details**; mục 6 **Solution** gồm Loads, Modal Analysis (Frequencies, Mode Shapes), Static Analysis (Total Deformation, Directional Deformation, Safety Factor); bước 7 Strength gộp vào Safety Factor; Explanation không ghi trích dẫn nguồn |
 
 **Cần chủ dự án cung cấp:**

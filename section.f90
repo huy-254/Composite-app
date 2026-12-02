@@ -723,8 +723,13 @@ contains
             Mt = Mt - dMt
             if (Mt == 0) Mt = 0.1d0
 
-            ! closed-cell shear flows (shear_flow.m) with the real shear force and torque
-            Qb4 = [-q_b1 * Fs * delta_1_2, q_b1 * Fs * delta_1_2 - q_b2 * Fs * delta_2_3, q_b2 * Fs * delta_2_3, &
+            ! closed-cell shear flows (shear_flow.m) with the real shear force and torque.
+            ! Correction of shear_flow.m: the open-section flow terms of the three twist-rate
+            ! equations are divided by 2*A_R like the closed-flow terms (Megson eq. 23.10):
+            !   d(theta)/dz = 1/(2 A_R G) * [ sum of q_closed * delta + q_b * delta ]
+            Qb4 = [-q_b1 * Fs * delta_1_2 / (2 * A1 * scale**2), &
+                   (q_b1 * Fs * delta_1_2 - q_b2 * Fs * delta_2_3) / (2 * A2 * scale**2), &
+                   q_b2 * Fs * delta_2_3 / (2 * A3 * scale**2), &
                    -q_b2 * Fs * h_spar_2 * scale * (x_spar_2 - x_E) * scale - q_b1 * Fs * h_spar_1 * scale &
                    * (x_spar_1 - x_E) * scale + Mt]
             call solve(4, M4, Qb4, q4)

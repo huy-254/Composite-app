@@ -34,6 +34,8 @@ Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Expla
 - Ply Detail: ứng suất σ1, σ2, τ12 và chỉ số Tsai-Hill của từng lớp tại mặt cắt
   bất kỳ (bấm vào biểu đồ Safety Factor để mở).
   Tính theo phần ứng suất của cross_section_analysis_CW.m (kể cả hiệu chỉnh do vót).
+  Khác MATLAB gốc ở một chỗ: shear_flow.m đã được sửa (số hạng dòng cắt hở chia cho
+  2A của ngăn, Megson eq. 23.10), nên ứng suất cắt trong vỏ lớn hơn bản MATLAB.
 
 Biên dịch lại phần Fortran:
    Windows:      build_fortran.bat
