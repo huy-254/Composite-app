@@ -36,10 +36,29 @@ class Panel(ttk.Frame):
     def project(self):
         return self.app.project
 
+    MAIN_ACTIONS = ("Calculate", "▶ Run", "▶ Solve", "▶ Solve all")
+
     def add_action(self, text, command, accent=False):
         b = ttk.Button(self.actions, text=text, command=command, style="Accent.TButton" if accent else "TButton")
         b.pack(side="left", padx=(6, 0))
+        if text in self.MAIN_ACTIONS:
+            self.main_action = b
         return b
+
+    def mark_up_to_date(self, ok):
+        """Hide the Calculate / Run / Solve button while the results are up to date (a green
+        '✓ Up to date' takes its place); show it again as soon as an input changes."""
+        b = getattr(self, "main_action", None)
+        if b is None:
+            return
+        if not hasattr(self, "_ok_label"):
+            self._ok_label = ttk.Label(self.actions, text="✓ Up to date", style="Ok.TLabel")
+        if ok:
+            b.pack_forget()
+            self._ok_label.pack(side="left", padx=(12, 0))
+        else:
+            self._ok_label.pack_forget()
+            b.pack(side="left", padx=(6, 0))
 
     def explain(self, blocks):
         self.app.explanation.show(blocks)

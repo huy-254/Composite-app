@@ -135,6 +135,7 @@ class SectionPanel(Panel):
             self.banner.show("The wing geometry changed since the last run — press ▶ Run to update.")
         else:
             self.banner.hide()
+        self.mark_up_to_date(status == "ok")
         rows = self._rows()
         self.table.delete(*self.table.get_children())
         if rows:

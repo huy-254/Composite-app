@@ -25,6 +25,7 @@ class SafetyFactorPanel(SolvePanel):
         self.add_action("▶ Solve", self.solve, accent=True)
         self.banner = Banner(self.body)
         self.banner.place_grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 6))
+        self.status_banner(self.project.static_status(), "Static analysis")
         self.summary = ttk.Label(self.body, text="", justify="left")
         self.summary.grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 6))
         nb = ttk.Notebook(self.body)

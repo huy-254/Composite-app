@@ -46,6 +46,7 @@ class SolvePanel(Panel):
             self.banner.show(f"Inputs changed since the last solve — press ▶ Solve to update {what.lower()}.")
         else:
             self.banner.hide()
+        self.mark_up_to_date(status == "ok")
 
 
 # ---------------------------------------------------------------- 5 Beam Model
@@ -145,8 +146,10 @@ class SolutionPanel(SolvePanel):
         p = self.project
         for key, status in (("section", p.section_status()), ("modal", p.modal_status()),
                             ("static", p.static_status())):
-            self.labels[key].configure(text={"ok": "✓ up to date", "inputs changed": "⟳ inputs changed",
-                                             "not calculated": "not solved"}[status])
+            self.labels[key].configure(text={"ok": "✓ up to date", "inputs changed": "⚡ inputs changed",
+                                             "not calculated": "⚡ not solved"}[status],
+                                       style="Ok.TLabel" if status == "ok" else "TLabel")
+        self.mark_up_to_date(p.modal_status() == "ok" and p.static_status() == "ok")
 
     def solve_all(self):
         if self._solve(lambda: (self.project.run_modal(), self.project.run_static()), "Solve"):
@@ -580,6 +583,7 @@ class StaticPanel(SolvePanel):
         self.add_action("▶ Solve", self.solve, accent=True)
         self.banner = Banner(self.body)
         self.banner.place_grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        self.status_banner(self.project.static_status(), "Static analysis")
         self.summary = ttk.Label(self.body, text="", justify="left")
         self.summary.grid(row=1, column=0, sticky="w", pady=(0, 6))
         self.plot = PlotArea(self.body, figsize=(10, 5))
@@ -663,6 +667,7 @@ class DeformationPanel(SolvePanel):
         self.add_action("▶ Solve", self.solve, accent=True)
         self.banner = Banner(self.body)
         self.banner.place_grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        self.status_banner(self.project.static_status(), "Static analysis")
         top = ttk.Frame(self.body)
         top.grid(row=1, column=0, sticky="ew", pady=(0, 4))
         self.theory = tk.StringVar(value="timo")

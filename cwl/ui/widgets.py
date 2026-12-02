@@ -53,7 +53,8 @@ class Banner(ttk.Label):
         self._grid = None
 
     def show(self, text, kind="warn"):
-        self.configure(text=text, style={"warn": "Warn.TLabel", "error": "Error.TLabel"}.get(kind, "TLabel"))
+        self.configure(text=text, style={"warn": "Warn.TLabel", "error": "Error.TLabel",
+                                         "info": "Info.TLabel"}.get(kind, "TLabel"))
 
     def hide(self):
         self.configure(text=" ", style="TLabel")

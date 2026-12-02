@@ -18,6 +18,12 @@ NEW_PLY_BUTTONS = [("fiber_matrix", "Fiber and matrix…"), ("woven", "Woven…"
                    ("core", "Core (foam)…"), ("library", "From library…")]
 NEW_PLY_NAMES = {"fiber_matrix": "UD ply", "woven": "Woven ply", "manual": "Ply", "core": "Foam core",
                  "library": "Library ply"}
+DIALOG_INFO = {
+    "fiber_matrix": "Create a unidirectional ply from the properties of its fiber and matrix (micromechanics).",
+    "woven": "Create a balanced 0/90 woven ply from an existing UD ply and the fiber areal weight of the fabric.",
+    "manual": "Create a ply by typing its elastic and strength properties directly.",
+    "core": "Create an isotropic core material (foam) for sandwich laminates.",
+    "library": "Create a ply from the reference data of a common prepreg or foam in the material library."}
 DIALOG_TITLES = {"fiber_matrix": "Create Ply from Fiber and Matrix", "woven": "Create Woven Ply",
                  "manual": "Create Ply from Properties", "core": "Create Core Material",
                  "library": "Create Ply from Library"}
@@ -28,7 +34,7 @@ class MaterialsPanel(Panel):
         super().__init__(parent, app, "Create Ply")
         row = ttk.Frame(self.body)
         row.pack(fill="x", pady=(0, 10))
-        ttk.Label(row, text="New ply:").pack(side="left", padx=(0, 8))
+        ttk.Label(row, text="Create New Ply:").pack(side="left", padx=(0, 8))
         for kind, label in NEW_PLY_BUTTONS:
             ttk.Button(row, text=label, command=lambda k=kind: app.new_ply(k)).pack(side="left", padx=(0, 6))
 
@@ -228,6 +234,10 @@ class PlyPanel(Panel):
         self._show_library_desc()
 
     def _choose_library(self):
+        old = self.ply.inputs.get("material", "")
+        name = self.vars["name"].get().strip()
+        if name in ("", old) or name.startswith(NEW_PLY_NAMES["library"]):
+            self.vars["name"].set(self.lib_var.get())      # suggested name; the user may change it
         self.ply.inputs["material"] = self.lib_var.get()
         self._show_library_desc()
         self._dirty()
@@ -264,14 +274,16 @@ class PlyPanel(Panel):
 
     def _refresh_status(self):
         status = self.ply.status()
-        if self.draft and not self._live():
-            self.banner.show("Fill in the inputs, then press Apply (adds the ply) or OK (adds it and closes).")
+        if self.draft and (not self._live() or status == "ok"):
+            self.banner.show(DIALOG_INFO[self.ply.kind], "info")     # what this window does
         elif status == "not calculated":
             self.banner.show("Not calculated yet — fill in the inputs and press Calculate.")
         elif status == "inputs changed":
             self.banner.show("Inputs changed since the last calculation — press Calculate to update the results.")
         else:
             self.banner.hide()
+        if not self.draft:
+            self.mark_up_to_date(status == "ok")
         if self._live():
             self.app.refresh_tree_item(f"ply:{self.ply.id}")
 

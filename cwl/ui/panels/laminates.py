@@ -187,6 +187,7 @@ class LaminatePanel(Panel):
             self.banner.show("Layup changed since the last calculation — press Calculate to update A, B, D.")
         else:
             self.banner.hide()
+        self.mark_up_to_date(status == "ok")
         self.app.refresh_tree_item(f"lam:{self.lam.id}")
 
     # ---------- drawing ----------
