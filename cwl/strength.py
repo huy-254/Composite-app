@@ -113,12 +113,7 @@ def ply_detail(rows, w, loads, index):
     extra = _extra(rows, M_b, F_shear, M_t, F_net)
     y = rows[index]["y"]
     text_in = wing.section_input(w, [y], mode=2, extra=[extra[index]])
-    exe = solvers.executable("section_calc")
-    import subprocess
-    result = subprocess.run([str(exe)], input=text_in, capture_output=True, text=True, cwd=str(exe.parent))
-    if result.returncode != 0:
-        raise solvers.SolverError(result.stderr or "section_calc failed")
-    tokens = result.stdout.split()
+    tokens = solvers.run_text("section_calc", text_in).split()
     pos = 0
     checks = []
     for _ in range(NCHECK):

@@ -44,19 +44,30 @@ def executable(name):
     raise SolverError(f"{candidates[0].name} not found in {ROOT}.{hint}")
 
 
-def _run(name, text):
+# On Windows a console program started from the windowed application would open its own
+# black console window for a moment: start the solvers without a window.
+_NO_WINDOW = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)} if os.name == "nt" else {}
+
+
+def run_text(name, text, timeout=120):
+    """Run a solver with a text input (stdin) and return its text output (stdout)."""
     exe = executable(name)
     try:
         result = subprocess.run([str(exe)], input=text, capture_output=True, text=True,
-                                cwd=str(exe.parent), timeout=60)
+                                cwd=str(exe.parent), timeout=timeout, **_NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise SolverError(f"Cannot run {exe.name}: {e}") from e
     if result.returncode != 0:
         raise SolverError(result.stderr.strip() or result.stdout.strip() or f"{exe.name} failed")
+    return result.stdout
+
+
+def _run(name, text):
+    out = run_text(name, text)
     try:
-        return [float(v) for v in result.stdout.split()]
+        return [float(v) for v in out.split()]
     except ValueError:
-        raise SolverError(f"Unexpected output from {exe.name}:\n{result.stdout}") from None
+        raise SolverError(f"Unexpected output from {name}:\n{out[:500]}") from None
 
 
 def run_raw(name, text):
