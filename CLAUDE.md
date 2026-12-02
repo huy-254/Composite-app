@@ -25,7 +25,8 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - Vùng 2 (1.75–3.75 m): mũ dầm trước trên 16(woven/4UD)+woven, dưới 13(woven/4UD)+woven (đã sửa cả file .m).
 - Không cần LAPACK: trị riêng bằng lặp không gian con tự viết (`beam.f90`).
 - Đã sửa so với MATLAB: z-coordinate khi tính D (`laminate.f90`); dòng cắt trong `shear_flow`
-  chia 2A (`section.f90`, PRD mục 7 dòng 6) → ứng suất cắt khác MATLAB gốc.
+  chia 2A (`section.f90`, PRD mục 7 dòng 6) → ứng suất cắt khác MATLAB gốc; độ dốc mũ dầm trong hiệu chỉnh
+  do vót chỉ lấy theo hình học (PRD mục 7 dòng 7, sửa cả Fortran và cross_section_analysis_CW.m).
 
 ## Kiểm chứng
 - Đặc trưng mặt cắt khớp `equivalent_beam_full_wing.txt` (MATLAB) ở 801 mặt cắt × 15 cột.

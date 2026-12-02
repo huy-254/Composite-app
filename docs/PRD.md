@@ -278,6 +278,7 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 | 4 | Các giá trị chặn `F_shear = 0.01`, `M_t = 0.1` để tránh chia cho 0 | Kết quả nhỏ vô nghĩa khi tải bằng 0 | Xử lý riêng trường hợp tải bằng 0 |
 | 5 | Khối "Skin bending deflection" luôn cho 0 (q0 = 0), code ghi "đề xuất bỏ" | Không | Bỏ khỏi phần mềm |
 | 6 | `shear_flow.m`: trong 3 phương trình góc xoắn, số hạng dòng cắt hở q_b ở vế phải không chia cho 2A của ngăn (vế trái có chia), trái với Megson eq. 23.10 | Dòng cắt và ứng suất cắt trong vỏ khi chịu lực cắt bị tính nhỏ đi (cánh mẫu: ~10 lần); GJ và tâm cắt không bị ảnh hưởng | **Đã sửa trong phần mềm** (chia cho 2A). Cánh mẫu: SF nhỏ nhất 0.890 → 0.888. Phần ứng suất cắt vì vậy sẽ khác MATLAB gốc |
+| 7 | `cross_section_analysis_CW.m`, hiệu chỉnh do vót (Megson 23.6): độ dốc mũ dầm dz/dy lấy hiệu vị trí mũ dầm của hai mặt cắt liền nhau | Tại chỗ đổi xếp lớp giữa các vùng, vị trí mũ dầm nhảy một bậc bằng thay đổi chiều dày vỏ (9 mm tại y = 3,75 m) → độ dốc giả, lực cắt sai (−191 kN thay vì 14,5 kN) tại mặt cắt cuối vùng, SF bụng dầm tụt nhọn 2,1 → 1,05 | **Đã sửa cả Fortran và file .m**: dz/dy = z_profile·(c_i − c_i+1)/dy (chỉ do vót; trong một vùng hai cách như nhau) |
 
 ---
 
@@ -307,6 +308,7 @@ Giữ hướng hiện tại: **giao diện Python, lõi tính toán Fortran**.
 | D9 | LAPACK | Liên kết tĩnh vào `.exe`, máy dùng không cần cài |
 | D10 | Bố cục giao diện | 2 cột cố định: cây mô hình + vùng nội dung (bảng/form hoặc đồ họa); không có bảng nổi; giữ tkinter |
 | D12 | `shear_flow.m` | Sửa lỗi chia 2A trong phần mềm (mục 7, dòng 6) |
+| D14 | Độ dốc mũ dầm trong hiệu chỉnh do vót | Chỉ lấy theo hình học vót, bỏ bậc nhảy do đổi xếp lớp (mục 7, dòng 7) |
 | D13 | Xếp lớp mũ dầm trước vùng 2 (12/2026) | Trên 16(woven/4UD)+woven, dưới 13(woven/4UD)+woven (trước: 14 và 11); sửa cả `cross_section_analysis_CW.m` |
 | D11 | Cây mô hình | Icon cho từng mục; mục 4 đổi tên **Structure Details**; mục 6 **Solution** gồm Loads, Modal Analysis (Frequencies, Mode Shapes), Static Analysis (Total Deformation, X / Y / Z Deformation, Safety Factor); bước 7 Strength gộp vào Safety Factor; Explanation không ghi trích dẫn nguồn |
 

@@ -3,7 +3,8 @@
 The reference numbers come from main_CW.m run with tools/octave_reference.py (Octave runs the
 original code unchanged except for plots; with the old zone-2 layup it reproduces the MATLAB file
 equivalent_beam_full_wing.txt byte for byte). For the Tsai-Hill indices the shear-flow fix of the
-software (shear_flow.m divided by 2A, PRD section 7 row 6) was applied to the MATLAB code as well.
+software (shear_flow.m divided by 2A, PRD section 7 row 6) was applied to the MATLAB code as well;
+the taper slope fix (PRD section 7 row 7) is in cross_section_analysis_CW.m itself.
 """
 import math
 import sys
@@ -22,7 +23,7 @@ MATLAB_TIP = {"w": 1.340075, "phi_deg": -0.198958, "u": -0.013493}
 # cross_section_analysis_CW.m: largest Tsai-Hill index along the half span, per check
 MATLAB_TSAI_HILL = {"Skin, upper": 1.03456, "Skin, lower": 1.03688, "Front cap, upper": 0.76546,
                     "Front cap, lower": 0.84819, "Rear cap, upper": 0.38254, "Rear cap, lower": 0.50969,
-                    "Front spar web, lower end": 0.94949, "Front side cap, lower": 0.90049,
+                    "Front spar web, lower end": 0.90968, "Front spar web, upper end": 0.82254, "Front side cap, lower": 0.90049,
                     "Skin reinforcement, upper": 0.52989, "Rib, front edge": 0.07892}
 
 

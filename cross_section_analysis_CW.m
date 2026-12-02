@@ -715,10 +715,15 @@ spar_2_up_0(ii) = spar_2_up;
 spar_2_low_0(ii) = spar_2_low;
 if ii<length(y_coord)
     % bo /2 duoi mau
-    dz_dy_1_u = (-spar_1_up_0(ii+1)*c_length(ii+1)+spar_1_up_0(ii)*c_length(ii))/dy;
-    dz_dy_1_l = (-spar_1_low_0(ii+1)*c_length(ii+1)+spar_1_low_0(ii)*c_length(ii))/dy;
-    dz_dy_2_u = (-spar_2_up_0(ii+1)*c_length(ii+1)+spar_2_up_0(ii)*c_length(ii))/dy;
-    dz_dy_2_l = (-spar_2_low_0(ii+1)*c_length(ii+1)+spar_2_low_0(ii)*c_length(ii))/dy;
+    % Do doc cua mu dam chi do vot canh: mat profile tai vi tri dam ti le voi day cung, chieu day vo
+    % duoi mu dam lay nhu nhau o hai mat cat. (Ban truoc lay hieu vi tri mu dam cua hai mat cat; tai
+    % cho doi xep lop giua cac vung, vi tri mu dam nhay mot bac bang thay doi chieu day vo, vd. 9 mm
+    % tai y = 3.75 m, cho do doc gia va dinh luc cat sai o mat cat cuoi vung.) Trong mot vung hai cach
+    % tinh cho cung ket qua.
+    dz_dy_1_u = z_airfoil_u_1*(c_length(ii)-c_length(ii+1))/dy;
+    dz_dy_1_l = z_airfoil_l_1*(c_length(ii)-c_length(ii+1))/dy;
+    dz_dy_2_u = z_airfoil_u_2*(c_length(ii)-c_length(ii+1))/dy;
+    dz_dy_2_l = z_airfoil_l_2*(c_length(ii)-c_length(ii+1))/dy;
      % hoanh do tuyet doi cua dam: x_LE - x_spar*c (truc x huong ve phia truoc)
     dx_dy_1 = (-x_LE(ii+1)+x_spar_1_0(ii+1)*c_length(ii+1)+x_LE(ii)-x_spar_1_0(ii)*c_length(ii))/dy;
     dx_dy_2 = (-x_LE(ii+1)+x_spar_2_0(ii+1)*c_length(ii+1)+x_LE(ii)-x_spar_2_0(ii)*c_length(ii))/dy;

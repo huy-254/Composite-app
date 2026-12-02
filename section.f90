@@ -694,10 +694,17 @@ contains
             dF = 0; dMt = 0
             if (ldat(5) > 0.5d0) then
                 cn = ldat(6)
-                dzu1 = (-ldat(8) * cn + spar_1_up * scale) / ldat(13)
-                dzl1 = (-ldat(9) * cn + spar_1_low * scale) / ldat(13)
-                dzu2 = (-ldat(10) * cn + spar_2_up * scale) / ldat(13)
-                dzl2 = (-ldat(11) * cn + spar_2_low * scale) / ldat(13)
+                ! Slope of the cap lines from the taper of the wing only: the airfoil surface at the
+                ! spar scales with the chord, the skin thickness under the cap is the same at both
+                ! stations. (cross_section_analysis_CW.m took the difference of the cap positions of the
+                ! two stations; where the layup changes between zones the cap position jumps by the
+                ! change of skin thickness, e.g. 9 mm at y = 3.75 m, which gave a false slope and a
+                ! spurious shear-force peak at the last station of the zone.)
+                ! Inside a zone both forms are identical; ldat(8:11) are no longer needed.
+                dzu1 = z_airfoil_u_1 * (scale - cn) / ldat(13)
+                dzl1 = z_airfoil_l_1 * (scale - cn) / ldat(13)
+                dzu2 = z_airfoil_u_2 * (scale - cn) / ldat(13)
+                dzl2 = z_airfoil_l_2 * (scale - cn) / ldat(13)
                 dx1 = (-ldat(7) + x_spar_1 * cn + ldat(12) - x_spar_1 * scale) / ldat(13)
                 dx2 = (-ldat(7) + x_spar_2 * cn + ldat(12) - x_spar_2 * scale) / ldat(13)
                 dF = (-(sig_c1u * d_cap_1 * t_cap_1_u + sig_us1 * d_side_cap_1 * t_side_cap_1) * dzu1 &
