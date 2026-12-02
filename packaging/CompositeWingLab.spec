@@ -9,6 +9,7 @@ solvers = [(os.path.join(ROOT, f"{name}{EXT}"), ".") for name in ("ply_calc", "l
                                                                    "beam_calc")]
 datas = solvers + [
     (os.path.join(ROOT, "cwl", "ui", "app_icon.png"), os.path.join("cwl", "ui")),
+    (os.path.join(ROOT, "cwl", "ui", "fonts"), os.path.join("cwl", "ui", "fonts")),
     (os.path.join(ROOT, "README.txt"), "."),
     (os.path.join(ROOT, "equivalent_beam_full_wing.txt"), "."),
     (os.path.join(ROOT, "aerodynamic_load.txt"), "."),

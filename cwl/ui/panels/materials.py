@@ -6,7 +6,7 @@ from ... import model, solvers
 from ...expr import try_eval
 from ...explanations import fiber_matrix_explanation, woven_explanation
 from .. import theme
-from ..widgets import Banner, FormGrid, fmt
+from ..widgets import Banner, FormGrid, fmt, AutoScrollbar
 from .base import Panel
 
 SHORT_DESC = {"E1c": "fiber dir.", "E2c": "transverse", "G12c": "shear", "nju12_c": "Poisson",
@@ -25,7 +25,7 @@ DIALOG_TITLES = {"fiber_matrix": "Create Ply from Fiber and Matrix", "woven": "C
 
 class MaterialsPanel(Panel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "1  Materials")
+        super().__init__(parent, app, "Create Ply")
         row = ttk.Frame(self.body)
         row.pack(fill="x", pady=(0, 10))
         ttk.Label(row, text="New ply:").pack(side="left", padx=(0, 8))
@@ -41,7 +41,7 @@ class MaterialsPanel(Panel):
         for key, text, width in cols:
             self.table.heading(key, text=text)
             self.table.column(key, width=width, anchor="w" if key in ("name", "kind", "status") else "e")
-        sb = ttk.Scrollbar(table, orient="vertical", command=self.table.yview)
+        sb = AutoScrollbar(table, orient="vertical", command=self.table.yview)
         self.table.configure(yscrollcommand=sb.set)
         self.table.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
@@ -76,7 +76,7 @@ class PlyPanel(Panel):
     until the dialog's Apply / OK, so the model tree and the project are not touched before that."""
 
     def __init__(self, parent, app, ply, draft=False):
-        super().__init__(parent, app, f"1  Materials › {ply.name}", scroll=True)
+        super().__init__(parent, app, f"Create Ply › {ply.name}", scroll=True)
         self.ply = ply
         self.draft = draft
         if draft:
@@ -144,7 +144,7 @@ class PlyPanel(Panel):
         name = value.strip()
         if name:
             self.ply.name = name
-            self.title_label.configure(text=f"1  Materials › {name}")
+            self.title_label.configure(text=f"Create Ply › {name}")
             if self._live():
                 self.app.rename_tree_item(f"ply:{self.ply.id}", name)
 

@@ -4,7 +4,7 @@ from tkinter import ttk
 
 from ... import wing
 from .. import theme
-from ..widgets import FormGrid, fmt
+from ..widgets import FormGrid, fmt, AutoScrollbar
 from .base import Panel
 
 SPAR = "#C2410C"
@@ -40,7 +40,7 @@ def draw_planform(c, w, highlight_ribs=False, legend=True):
         if limits[i + 1] > limits[i]:
             c.create_polygon(*outline(limits[i], limits[i + 1]), fill=ZONE_FILL[i], outline="")
             c.create_text((X(limits[i]) + X(limits[i + 1])) / 2, pad_t - 12, text=["Zone 1", "Zone 2", "Outer"][i],
-                          fill=theme.MUTED, font=("TkDefaultFont", 8))
+                          fill=theme.MUTED, font=(theme.FAMILY, 8))
     for y in w.ribs:
         if y <= w.span:
             c.create_line(X(y), Y(lead(y)), X(y), Y(lead(y) + w.chord(y)),
@@ -52,18 +52,18 @@ def draw_planform(c, w, highlight_ribs=False, legend=True):
     c.create_line(X(w.inner), pad_t - 4, X(w.inner), Y(depth) + 6, fill=theme.MUTED, dash=(4, 3))
     c.create_line(X(w.clamp), pad_t - 4, X(w.clamp), Y(depth) + 6, fill=CLAMP, width=2)
     base = Y(depth) + 20
-    c.create_text(X(0), base, text="root", anchor="w", fill=theme.TEXT, font=("TkDefaultFont", 9))
-    c.create_text(X(w.inner), base, text=f"{fmt(w.inner, 4)} m", fill=theme.TEXT, font=("TkDefaultFont", 9))
+    c.create_text(X(0), base, text="root", anchor="w", fill=theme.TEXT, font=(theme.FAMILY, 9))
+    c.create_text(X(w.inner), base, text=f"{fmt(w.inner, 4)} m", fill=theme.TEXT, font=(theme.FAMILY, 9))
     c.create_text(X(w.span), base, text=f"tip  {fmt(w.span, 4)} m", anchor="e", fill=theme.TEXT,
-                  font=("TkDefaultFont", 9))
+                  font=(theme.FAMILY, 9))
     if legend:
         items = [("— spars", SPAR), ("— ribs", "#2563EB" if highlight_ribs else RIB), ("| clamp", CLAMP),
                  ("- - end of constant-chord section", theme.MUTED)]
         x = pad_l
         for text, color in items:
-            item = c.create_text(x, H - 8, text=text, anchor="w", fill=color, font=("TkDefaultFont", 9))
+            item = c.create_text(x, H - 8, text=text, anchor="w", fill=color, font=(theme.FAMILY, 9))
             x = c.bbox(item)[2] + 18
-    c.create_text(W - 6, 6, text="true scale", anchor="ne", fill=theme.MUTED, font=("TkDefaultFont", 8))
+    c.create_text(W - 6, 6, text="true scale", anchor="ne", fill=theme.MUTED, font=(theme.FAMILY, 8))
     return X, Y, lead
 
 
@@ -71,12 +71,12 @@ def draw_error(c, text):
     c.delete("all")
     W, H = max(c.winfo_width(), 200), max(c.winfo_height(), 120)
     c.create_rectangle(10, 10, W - 10, H - 10, fill=theme.ERROR_BG, outline=theme.ERROR)
-    c.create_text(W / 2, H / 2, text=text, fill=theme.ERROR, width=W - 60, font=("TkDefaultFont", 11))
+    c.create_text(W / 2, H / 2, text=text, fill=theme.ERROR, width=W - 60, font=(theme.FAMILY, 11))
 
 
 class GeometryPanel(Panel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "3  Wing Geometry", scroll=True)
+        super().__init__(parent, app, "Wing Geometry", scroll=True)
         g = self.project.geometry
         left = ttk.Frame(self.body)
         left.grid(row=0, column=0, sticky="nw", padx=(0, 20))
@@ -167,7 +167,7 @@ class AirfoilPanel(Panel):
     """Clicking an airfoil in the list only previews it; 'Choose this airfoil' makes it the wing airfoil."""
 
     def __init__(self, parent, app):
-        super().__init__(parent, app, "3  Wing Geometry › Airfoil")
+        super().__init__(parent, app, "Wing Geometry › Airfoil")
         self.choose_btn = self.add_action("Choose this airfoil", self._choose, accent=True)
         self.current = self.project.geometry.get("airfoil", wing.SAMPLE_AIRFOIL)
         self.preview = self.current
@@ -175,12 +175,12 @@ class AirfoilPanel(Panel):
         left.pack(side="left", fill="y", padx=(0, 16))
         self.list = ttk.Treeview(left, show="tree", selectmode="browse", height=18)
         self.list.column("#0", width=250)
-        sb = ttk.Scrollbar(left, orient="vertical", command=self.list.yview)
+        sb = AutoScrollbar(left, orient="vertical", command=self.list.yview)
         self.list.configure(yscrollcommand=sb.set)
         self.list.pack(side="left", fill="y", expand=True)
         sb.pack(side="left", fill="y")
-        self.list.tag_configure("family", font=("TkDefaultFont", 10, "bold"))
-        self.list.tag_configure("current", foreground="#1D4ED8", font=("TkDefaultFont", 10, "bold"))
+        self.list.tag_configure("family", font=(theme.FAMILY, 10, "bold"))
+        self.list.tag_configure("current", foreground="#1D4ED8", font=(theme.FAMILY, 10, "bold"))
         for fam, names in wing.AIRFOIL_FAMILIES:
             fid = "fam:" + fam
             self.list.insert("", "end", iid=fid, text=fam, open=True, tags=("family",))
@@ -262,7 +262,7 @@ class AirfoilPanel(Panel):
         for label, f in spars:
             zu, zl = wing.surface_z(name, f)
             c.create_line(X(f), Z(zu) - 14, X(f), Z(zl) + 14, fill=SPAR, width=2, dash=(5, 3))
-            c.create_text(X(f), Z(zl) + 24, text=label, fill=SPAR, font=("TkDefaultFont", 9))
+            c.create_text(X(f), Z(zl) + 24, text=label, fill=SPAR, font=(theme.FAMILY, 9))
             heights.append(zu - zl)
         info = wing.airfoil_info(name)
         lines = [f"{name}", f"Max thickness: {info['t_max'] * 100:.2f} % chord at x = {info['x_t'] * 100:.0f} %",
@@ -312,7 +312,7 @@ class AirfoilPanel(Panel):
 
 class RibsPanel(Panel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "3  Wing Geometry › Ribs", scroll=True)
+        super().__init__(parent, app, "Wing Geometry › Ribs", scroll=True)
         self.add_action("+ Add rib", self._add)
         self.add_action("Sort", self._sort)
         left = ttk.LabelFrame(self.body, text="RIB POSITIONS  y (mm)", padding=10)

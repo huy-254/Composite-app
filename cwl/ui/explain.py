@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from . import theme
+from .widgets import AutoScrollbar
 
 
 def _is_num(text):
@@ -24,6 +25,7 @@ def _is_num(text):
 class ExplanationPanel(ttk.Frame):
     def __init__(self, parent, mono, **kw):
         super().__init__(parent, **kw)
+        ttk.Separator(self, orient="horizontal").pack(fill="x")
         bar = ttk.Frame(self, style="ExplainBar.TFrame")
         bar.pack(fill="x")
         ttk.Label(bar, text="ⓘ  Explanation", style="ExplainBar.TLabel").pack(side="left", padx=10, pady=4)
@@ -32,14 +34,14 @@ class ExplanationPanel(ttk.Frame):
         self.body = ttk.Frame(self)
         self.body.pack(fill="both", expand=True)
         self.text = tk.Text(self.body, height=7, wrap="word", relief="flat", padx=12, pady=8, font="TkDefaultFont",
-                            background=theme.PANEL_BG, foreground=theme.TEXT, cursor="arrow")
-        sb = ttk.Scrollbar(self.body, orient="vertical", command=self.text.yview)
+                            background=theme.BG, foreground=theme.TEXT, cursor="arrow")
+        sb = AutoScrollbar(self.body, orient="vertical", command=self.text.yview)
         self.text.configure(yscrollcommand=sb.set)
         self.text.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        self.text.tag_configure("h", font=("TkDefaultFont", 10, "bold"), spacing1=4, spacing3=2)
+        self.text.tag_configure("h", font=(theme.FAMILY, 10, "bold"), spacing1=4, spacing3=2)
         self.text.tag_configure("p", spacing3=3)
-        self.text.tag_configure("f", font=mono, foreground="#1E3A8A", lmargin1=14, lmargin2=14, spacing3=2)
+        self.text.tag_configure("f", font=mono, foreground=theme.INFO, lmargin1=14, lmargin2=14, spacing3=2)
         self.text.tag_configure("t", font=mono, lmargin1=14, lmargin2=14)
         self.text.tag_configure("muted", foreground=theme.MUTED)
         self.collapsed = False

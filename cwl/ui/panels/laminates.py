@@ -10,7 +10,7 @@ from .base import Panel
 
 class LaminatesPanel(Panel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "2  Laminates")
+        super().__init__(parent, app, "Create Laminate")
         ttk.Button(self.body, text="New laminate", command=app.new_laminate).pack(anchor="w", pady=(0, 10))
         cols = [("name", "Name", 220), ("n", "Plies", 60), ("t", "Thickness (mm)", 110), ("layup", "Layup", 320),
                 ("status", "Status", 110)]
@@ -45,7 +45,7 @@ class LaminatesPanel(Panel):
 
 class LaminatePanel(Panel):
     def __init__(self, parent, app, lam):
-        super().__init__(parent, app, f"2  Laminates › {lam.name}", scroll=True)
+        super().__init__(parent, app, f"Create Laminate › {lam.name}", scroll=True)
         self.lam = lam
         self.add_action("Calculate", self.calculate, accent=True)
         self.banner = Banner(self.body)
@@ -171,7 +171,7 @@ class LaminatePanel(Panel):
         name = self.name_var.get().strip()
         if name:
             self.lam.name = name
-            self.title_label.configure(text=f"2  Laminates › {name}")
+            self.title_label.configure(text=f"Create Laminate › {name}")
             self.app.rename_tree_item(f"lam:{self.lam.id}", name)
             self.app.mark_dirty()
 
@@ -214,10 +214,10 @@ class LaminatePanel(Panel):
             c.create_rectangle(x0, y - hh, x1, y, fill=color, outline="#6B7280")
             if hh >= 11:
                 c.create_text(x1 + 10, y - hh / 2, anchor="w", text=f"{p.name}  {angle}°", fill=theme.TEXT,
-                              font=("TkDefaultFont", 9))
+                              font=(theme.FAMILY, 9))
             y -= hh
-        c.create_text(x0 - 4, 10, anchor="ne", text="top", fill=theme.MUTED, font=("TkDefaultFont", 8))
-        c.create_text(x0 - 4, h - 10, anchor="se", text="1", fill=theme.MUTED, font=("TkDefaultFont", 8))
+        c.create_text(x0 - 4, 10, anchor="ne", text="top", fill=theme.MUTED, font=(theme.FAMILY, 8))
+        c.create_text(x0 - 4, h - 10, anchor="se", text="1", fill=theme.MUTED, font=(theme.FAMILY, 8))
 
     # ---------- results ----------
     def _show_results(self):

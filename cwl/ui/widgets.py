@@ -89,13 +89,28 @@ class MatrixView(ttk.LabelFrame):
                 self.vars[i][j].set(text)
 
 
+class AutoScrollbar(ttk.Scrollbar):
+    """Scrollbar that is drawn only when the content does not fit. Its space stays reserved, so the
+    layout never moves when it appears. on_panel=True for widgets on the grey panel background."""
+
+    def __init__(self, parent, orient="vertical", on_panel=False, **kw):
+        self._orient = "Vertical" if orient == "vertical" else "Horizontal"
+        self._hidden_style = f"{'PanelHidden' if on_panel else 'Hidden'}.{self._orient}.TScrollbar"
+        super().__init__(parent, orient=orient, style=self._hidden_style, **kw)
+
+    def set(self, first, last):
+        super().set(first, last)
+        full = float(first) <= 0.0 and float(last) >= 1.0
+        self.configure(style=self._hidden_style if full else f"{self._orient}.TScrollbar")
+
+
 class ScrollFrame(ttk.Frame):
     """A frame with a vertical scrollbar; put content in .inner."""
 
     def __init__(self, parent, **kw):
         super().__init__(parent, **kw)
         self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, background=theme.BG)
-        sb = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        sb = AutoScrollbar(self, orient="vertical", command=self.canvas.yview)
         self.inner = ttk.Frame(self.canvas)
         self._win = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self.canvas.configure(yscrollcommand=sb.set)

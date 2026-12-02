@@ -15,7 +15,7 @@ from .tree import ModelTree
 QUICK_GUIDE = [
     ("h", "Quick guide"),
     ("p", "1. File › Open sample wing (or start a new project)."),
-    ("p", "2. Materials and Laminates: create plies and laminates, press Calculate, press ⓘ next to a result to "
+    ("p", "2. Create Ply and Create Laminate: create plies and laminates, press Calculate, press ⓘ next to a result to "
           "see how it is computed. (These two steps are for learning composites; the wing uses the sample layup.)"),
     ("p", "3. Wing Geometry: change span, chords, spar positions, airfoil and ribs; the planform redraws."),
     ("p", "4. Structure Details › Section Analysis: ▶ Run gives the equivalent beam properties along the span. "
@@ -23,7 +23,8 @@ QUICK_GUIDE = [
     ("p", "5. Beam Model: Euler-Bernoulli, Timoshenko or both."),
     ("p", "6. Solution: set the Loads, then ▶ Solve all. Frequencies and Mode Shapes (animated), Static Analysis, "
           "Total / X / Y / Z Deformation, Safety Factor and Ply Detail."),
-    ("p", "✓ in the tree = results up to date; ⟳ = an input changed, solve again. Save with Ctrl+S."),
+    ("p", "Marks in the model tree: ✓ (green) = results up to date; ⚡ (yellow) = not calculated yet or an input "
+          "changed, calculate / solve again; ? (red) = an input is missing or wrong. Save with Ctrl+S."),
 ]
 
 FILETYPES = [("Composite Wing Lab project", "*" + model.FILE_EXTENSION), ("All files", "*.*")]
@@ -65,6 +66,7 @@ class MainWindow:
         right.add(self.explanation, weight=0)
         self.status = ttk.Label(root, text="Ready", style="Status.TLabel", anchor="w")
         self.status.pack(fill="x", side="bottom")
+        ttk.Separator(root, orient="horizontal").pack(fill="x", side="bottom")
 
         root.protocol("WM_DELETE_WINDOW", self.exit)
         for seq, cmd in (("<Control-s>", self.save), ("<Control-o>", self.open), ("<Control-n>", self.new)):
@@ -220,7 +222,7 @@ class MainWindow:
 
     # ---------- tree and panels ----------
     def select(self, node):
-        if self.tree.tree.exists(node):
+        if self.tree.exists(node):
             self.tree.select(node, notify=False)
         self._show(node)
 
@@ -302,15 +304,14 @@ class MainWindow:
         self.tree.build(self.project)
 
     def refresh_tree_item(self, node):
-        """Update the warning mark of one ply/laminate item without rebuilding the tree."""
-        t = self.tree.tree
-        if not t.exists(node):
+        """Update the name and the status marks after a ply / laminate changed (no rebuild)."""
+        if not self.tree.exists(node):
             return
         obj = self.project.ply(node[4:]) if node.startswith("ply:") else self.project.laminate(node[4:])
         if obj is None:
             return
-        ok = obj.status() == "ok"
-        t.item(node, text="  " + obj.name + ("" if ok else "  ⚠"), tags=() if ok else ("warn",))
+        self.tree.nodes[node]["label"] = obj.name
+        self.tree.refresh_marks(self.project)
 
     def refresh_marks(self):
         self.tree.refresh_marks(self.project)

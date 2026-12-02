@@ -8,7 +8,7 @@ from ... import beam, solvers, wing
 from ...explanations import beam_explanation, modal_explanation, static_explanation
 from .. import theme
 from ..plots import COLORS, HAVE_MPL, PlotArea, Wing3D
-from ..widgets import Banner, FormGrid, fmt
+from ..widgets import Banner, FormGrid, fmt, AutoScrollbar
 from .base import Panel
 
 ERRORS = (beam.BeamError, wing.GeometryError, solvers.SolverError)
@@ -51,7 +51,7 @@ class SolvePanel(Panel):
 # ---------------------------------------------------------------- 5 Beam Model
 class BeamPanel(Panel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "5  Beam Model", scroll=True)
+        super().__init__(parent, app, "Beam Model", scroll=True)
         s = self.project.beam
         box = ttk.LabelFrame(self.body, text="BEAM THEORY", padding=10)
         box.grid(row=0, column=0, sticky="nw", padx=(0, 20))
@@ -111,7 +111,7 @@ class BeamPanel(Panel):
         for y in (-w.clamp, w.clamp):
             c.create_rectangle(X(y) - 4, yc - 22, X(y) + 4, yc + 22, fill="#7C3AED", outline="")
         c.create_text(X(0), yc + 40, text=f"clamped at y = ±{w.clamp:g} m (all 5 dof)", fill="#6D28D9",
-                      font=("TkDefaultFont", 9))
+                      font=(theme.FAMILY, 9))
         c.create_text(X(-w.span), yc - 30, text=f"y = −{w.span:g} m", anchor="w", fill=theme.TEXT)
         c.create_text(X(w.span), yc - 30, text=f"y = +{w.span:g} m", anchor="e", fill=theme.TEXT)
         self.info.configure(text=f"Elements: {2 * (n - 1)} (dy = {w.dy:g} m), nodes: {2 * n - 1}\n"
@@ -124,7 +124,7 @@ class BeamPanel(Panel):
 # ---------------------------------------------------------------- 6 Solution (overview)
 class SolutionPanel(SolvePanel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "6  Solution")
+        super().__init__(parent, app, "Solution")
         self.add_action("▶ Solve all", self.solve_all, accent=True)
         self.banner = Banner(self.body)
         self.banner.place_grid(row=0, column=0, sticky="ew", pady=(0, 8))
@@ -163,7 +163,7 @@ class SolutionPanel(SolvePanel):
 # ---------------------------------------------------------------- Loads
 class LoadsPanel(Panel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "6  Solution › Loads", scroll=True)
+        super().__init__(parent, app, "Solution › Loads", scroll=True)
         self.add_action("Import…", self._import)
         self.add_action("+ Add load", self._add)
         d = self.project.loads
@@ -310,7 +310,7 @@ class LoadsPanel(Panel):
 
 # ---------------------------------------------------------------- Modal: frequencies
 class FrequenciesPanel(SolvePanel):
-    def __init__(self, parent, app, title="6  Solution › Modal Analysis › Frequencies"):
+    def __init__(self, parent, app, title="Solution › Modal Analysis › Frequencies"):
         super().__init__(parent, app, title)
         self.add_action("Export table…", self._export)
         self.add_action("▶ Solve", self.solve, accent=True)
@@ -327,7 +327,7 @@ class FrequenciesPanel(SolvePanel):
         for key, text, width in cols:
             self.table.heading(key, text=text)
             self.table.column(key, width=width, anchor="w" if key in ("sym", "kind") else "e")
-        sb = ttk.Scrollbar(frame, orient="vertical", command=self.table.yview)
+        sb = AutoScrollbar(frame, orient="vertical", command=self.table.yview)
         self.table.configure(yscrollcommand=sb.set)
         self.table.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
@@ -402,7 +402,7 @@ class ModeShapesPanel(Panel):
     DELAY = 45           # ms between frames
 
     def __init__(self, parent, app):
-        super().__init__(parent, app, "6  Solution › Modal Analysis › Mode Shapes")
+        super().__init__(parent, app, "Solution › Modal Analysis › Mode Shapes")
         res = self.project.modal
         top = ttk.Frame(self.body)
         top.pack(fill="x", pady=(0, 6))
@@ -575,7 +575,7 @@ class ModeShapesPanel(Panel):
 # ---------------------------------------------------------------- Static
 class StaticPanel(SolvePanel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "6  Solution › Static Analysis")
+        super().__init__(parent, app, "Solution › Static Analysis")
         self.add_action("Export CSV…", self._export)
         self.add_action("▶ Solve", self.solve, accent=True)
         self.banner = Banner(self.body)
@@ -658,7 +658,7 @@ class DeformationPanel(SolvePanel):
               "Z": "Z Deformation (vertical)"}
 
     def __init__(self, parent, app, direction="total"):
-        super().__init__(parent, app, f"6  Solution › Static Analysis › {self.TITLES[direction]}")
+        super().__init__(parent, app, f"Solution › Static Analysis › {self.TITLES[direction]}")
         self.direction = direction
         self.add_action("▶ Solve", self.solve, accent=True)
         self.banner = Banner(self.body)

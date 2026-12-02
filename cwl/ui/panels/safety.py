@@ -6,7 +6,7 @@ from tkinter import ttk
 from ... import strength
 from .. import theme
 from ..plots import COLORS, PlotArea
-from ..widgets import Banner, fmt
+from ..widgets import Banner, fmt, AutoScrollbar
 from .base import Panel
 from .solution import SolvePanel
 
@@ -20,7 +20,7 @@ def _sf(f):
 
 class SafetyFactorPanel(SolvePanel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "6  Solution › Static Analysis › Safety Factor")
+        super().__init__(parent, app, "Solution › Static Analysis › Safety Factor")
         self.add_action("Open Ply Detail", self._open_detail)
         self.add_action("▶ Solve", self.solve, accent=True)
         self.banner = Banner(self.body)
@@ -236,7 +236,7 @@ class SafetyFactorPanel(SolvePanel):
 
 class PlyDetailPanel(Panel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "6  Solution › Safety Factor › Ply Detail")
+        super().__init__(parent, app, "Solution › Safety Factor › Ply Detail")
         st = self.project.static
         self.res = st.get("strength") if st else None
         if not self.res:
@@ -278,7 +278,7 @@ class PlyDetailPanel(Panel):
         for key, text, width in cols:
             self.table.heading(key, text=text)
             self.table.column(key, width=width, anchor="w" if key == "mat" else "e")
-        sb = ttk.Scrollbar(tf, orient="vertical", command=self.table.yview)
+        sb = AutoScrollbar(tf, orient="vertical", command=self.table.yview)
         self.table.configure(yscrollcommand=sb.set)
         self.table.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")

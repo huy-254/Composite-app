@@ -7,6 +7,8 @@ try:
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
     from matplotlib.figure import Figure
     HAVE_MPL = True
+    from .fonts import setup_matplotlib
+    setup_matplotlib()
 except ImportError:  # pragma: no cover - depends on the installation
     HAVE_MPL = False
 

@@ -8,7 +8,7 @@ from ... import solvers, wing
 from ...explanations import section_explanation
 from .. import theme
 from ..plots import COLORS, HAVE_MPL, PlotArea
-from ..widgets import Banner, fmt
+from ..widgets import Banner, fmt, AutoScrollbar
 from .base import Panel
 
 SECTION_TABLE = [("y", "y (m)", 60), ("c", "c (m)", 60), ("EI", "EI (N·m²)", 95), ("GJ", "GJ (N·m²)", 95),
@@ -19,7 +19,7 @@ SECTION_TABLE = [("y", "y (m)", 60), ("c", "c (m)", 60), ("EI", "EI (N·m²)", 9
 
 class StructurePanel(Panel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "4  Structure Details", scroll=True)
+        super().__init__(parent, app, "Structure Details", scroll=True)
         ttk.Label(self.actions, text="Read-only · sample wing layup", style="Muted.TLabel").pack(side="left")
         cols = ["comp"] + [f"z{i}" for i in range(3)]
         table = ttk.Treeview(self.body, columns=cols, show="headings", style="Table.Treeview",
@@ -74,7 +74,7 @@ class StructurePanel(Panel):
 
 class SectionPanel(Panel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "4  Structure Details › Section Analysis")
+        super().__init__(parent, app, "Structure Details › Section Analysis")
         self.add_action("Compare with file…", self._compare)
         self.add_action("Export equivalent beam…", self._export)
         self.add_action("▶ Run", self.run, accent=True)
@@ -100,8 +100,8 @@ class SectionPanel(Panel):
         for key, text, width in SECTION_TABLE:
             self.table.heading(key, text=text)
             self.table.column(key, width=width, anchor="e", stretch=False)
-        ys = ttk.Scrollbar(tframe, orient="vertical", command=self.table.yview)
-        xs = ttk.Scrollbar(tframe, orient="horizontal", command=self.table.xview)
+        ys = AutoScrollbar(tframe, orient="vertical", command=self.table.yview)
+        xs = AutoScrollbar(tframe, orient="horizontal", command=self.table.xview)
         self.table.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
         self.table.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
@@ -262,7 +262,7 @@ class ViewerPanel(Panel):
     FACE, FOAM, REINF = "#3B82F6", "#FDBA74", "#7C3AED"
 
     def __init__(self, parent, app):
-        super().__init__(parent, app, "4  Structure Details › Section Viewer")
+        super().__init__(parent, app, "Structure Details › Section Viewer")
         try:
             self.wing = self.project.wing()
             span = self.wing.span
@@ -325,7 +325,7 @@ class ViewerPanel(Panel):
         x = X(y)
         self.plan.create_line(x, Y(lead(y)) - 6, x, Y(lead(y) + w.chord(y)) + 6, fill="#DC2626", width=3)
         self.plan.create_text(x + 6, Y(lead(y) + w.chord(y)) + 6, text=f"y = {y:.3f} m", fill="#B91C1C",
-                              anchor="nw", font=("TkDefaultFont", 9, "bold"))
+                              anchor="nw", font=(theme.FAMILY, 9, "bold"))
 
     def _drag_plan(self, event):
         if self.wing is None or not hasattr(self, "_plan_X"):
@@ -505,22 +505,22 @@ class ViewerPanel(Panel):
         # neutral axis and centres
         c.create_line(X(0) - 10, Z(r["z_E"]), X(1) + 10, Z(r["z_E"]), fill="#6B7280", dash=(5, 4))
         c.create_text(X(1) + 8, Z(r["z_E"]) - 8, text="neutral axis", anchor="e", fill=theme.MUTED,
-                      font=("TkDefaultFont", 8))
+                      font=(theme.FAMILY, 8))
         xe, ze = X(r["x_E"]), Z(r["z_E"])
         c.create_oval(xe - 6, ze - 6, xe + 6, ze + 6, fill="#DC2626", outline="")
         c.create_text(xe + 10, ze - 12, text="E  shear centre", anchor="w", fill="#B91C1C",
-                      font=("TkDefaultFont", 9, "bold"))
+                      font=(theme.FAMILY, 9, "bold"))
         xc, zc = X(r["x_C"]), Z(r["z_C"])
         c.create_line(xc - 6, zc - 6, xc + 6, zc + 6, fill="#047857", width=3)
         c.create_line(xc - 6, zc + 6, xc + 6, zc - 6, fill="#047857", width=3)
         c.create_text(xc + 10, zc + 14, text="C  centre of mass", anchor="w", fill="#047857",
-                      font=("TkDefaultFont", 9, "bold"))
+                      font=(theme.FAMILY, 9, "bold"))
         zlow = min(z for _, z in lo)
         for i, (a, b) in enumerate(cells_x, start=1):
             label = f"cell {i}"
             if self.show_q.get():
                 label += f"\nq{i} = {r[f'q{i}']:.4g} N/m"
-            c.create_text(X((a + b) / 2), Z(zlow) + 26, text=label, fill=theme.TEXT, font=("TkDefaultFont", 9),
+            c.create_text(X((a + b) / 2), Z(zlow) + 26, text=label, fill=theme.TEXT, font=(theme.FAMILY, 9),
                           justify="center")
         # legend and caption (fixed on the canvas)
         W, H = max(c.winfo_width(), 400), max(c.winfo_height(), 200)
@@ -531,10 +531,10 @@ class ViewerPanel(Panel):
         x = 10
         for text, color in legend:
             c.create_rectangle(x, 10, x + 12, 22, fill=color, outline="")
-            item = c.create_text(x + 16, 16, text=text, anchor="w", fill=theme.TEXT, font=("TkDefaultFont", 9))
+            item = c.create_text(x + 16, 16, text=text, anchor="w", fill=theme.TEXT, font=(theme.FAMILY, 9))
             x = c.bbox(item)[2] + 14
         c.create_rectangle(0, H - 22, W, H, fill=theme.PANEL_BG, outline="")
-        c.create_text(10, H - 6, anchor="sw", fill=theme.MUTED, font=("TkDefaultFont", 8),
+        c.create_text(10, H - 6, anchor="sw", fill=theme.MUTED, font=(theme.FAMILY, 8),
                       text=f"y = {r['y']:.3f} m  ·  chord {r['c'] * 1000:.0f} mm  ·  "
                            f"{wing.ZONE_NAMES[wing.zone_of(r['y'])]}  ·  true scale  ·  "
                            "mouse wheel: zoom, drag: pan, double-click: fit" +
