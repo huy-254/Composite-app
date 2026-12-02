@@ -7,7 +7,7 @@ from tkinter import filedialog, messagebox, ttk
 from ... import beam, solvers, wing
 from ...explanations import beam_explanation, modal_explanation, static_explanation
 from .. import theme
-from ..plots import COLORS, HAVE_MPL, PlotArea, Wing3D
+from ..plots import COLORS, HAVE_MPL, ISO_VIEW, PlotArea, Triad, Wing3D
 from ..widgets import Banner, FormGrid, fmt, AutoScrollbar
 from .base import Panel
 
@@ -436,12 +436,7 @@ class ModeShapesPanel(Panel):
         self.title.pack(side="left", padx=12)
         self.play_btn = ttk.Button(top, text="❚❚ Pause", command=self._toggle)
         self.play_btn.pack(side="right")
-        self.VIEWS = {"Iso": (28, -60), "Front": (0, -90), "Top": (90, -90), "Side": (0, 0)}
-        self.view_name = tk.StringVar(value="Iso")
-        vc = ttk.Combobox(top, textvariable=self.view_name, values=list(self.VIEWS), width=6, state="readonly")
-        vc.pack(side="right", padx=(0, 10))
-        vc.bind("<<ComboboxSelected>>", lambda e: self._view(self.VIEWS[self.view_name.get()]))
-        ttk.Label(top, text="View").pack(side="right", padx=4)
+
         if not HAVE_MPL:
             ttk.Label(self.body, text="Plots need matplotlib.", style="Error.TLabel").pack(anchor="w")
             self.res = None
@@ -451,12 +446,16 @@ class ModeShapesPanel(Panel):
         self.fig = Figure(dpi=90)
         self.agg = FigureCanvasAgg(self.fig)
         self.screen = tk.Label(self.body, background="#FFFFFF", text="Preparing the animation…")
+        ttk.Label(self.body, text="Click an axis of the triad to look along it, the ball for the isometric view.",
+                  style="Muted.TLabel").pack(side="bottom", anchor="w", pady=(4, 0))
         self.screen.pack(fill="both", expand=True)
         self.screen.bind("<Configure>", self._resized)
+        self.triad = Triad(self.screen, lambda el, az: self._view((el, az)))
+        self.triad.place(relx=1.0, rely=1.0, x=-8, y=-8, anchor="se")
         self.geom = Wing3D(self.project.section["rows"], self.project.wing().airfoil)
         self.playing = True
         self.frame = self.FRAMES // 4          # start at the largest deflection
-        self.view = (28, -60)
+        self.view = ISO_VIEW
         self.cache = {}
         self.size = None
         self._new_mode()
@@ -464,6 +463,7 @@ class ModeShapesPanel(Panel):
     # ------------------------------------------------------------ controls
     def _view(self, v):
         self.view = v
+        self.triad.set_view(*v)
         self.cache.clear()
         self._show_frame()
 
@@ -494,6 +494,7 @@ class ModeShapesPanel(Panel):
         k = min(max(int(self.mode.get()) - 1, 0), n - 1)
         m = self.res[self.theory.get()][k]
         self.dofs = beam.mirror_mode(m)
+        self.legend = (f"Mode {k + 1}", ["Type: Total Deformation", f"Frequency: {m['f']:.3f} Hz"], "scaled")
         rows = self.project.section["rows"]
         span = rows[-1]["y"]
         wmax = max(max(abs(w), abs(u)) for w, _, u in self.dofs) or 1.0
@@ -531,8 +532,8 @@ class ModeShapesPanel(Panel):
         w, h = self.size
         self.fig.set_size_inches(w / self.fig.dpi, h / self.fig.dpi)
         X, Z, ux, uz = self.geom.shape(self.dofs, self.scale * s)
-        self.geom.draw(self.fig, X, Z, np.hypot(ux, uz), 0.0, self.vmax, "|u| (scaled)", view=self.view,
-                       axis=False, lims=self.lims, zoom=1.5)
+        self.geom.draw(self.fig, X, Z, np.hypot(ux, uz), 0.0, self.vmax, self.legend, view=self.view,
+                       lims=self.lims, zoom=1.5)
         self.agg.draw()
         img = Image.frombuffer("RGBA", self.agg.get_width_height(), self.agg.buffer_rgba(), "raw", "RGBA", 0, 1)
         photo = ImageTk.PhotoImage(img)
@@ -684,8 +685,16 @@ class DeformationPanel(SolvePanel):
         cb.bind("<<ComboboxSelected>>", lambda e: self._show())
         self.summary = ttk.Label(self.body, text="", style="Value.TLabel")
         self.summary.grid(row=2, column=0, sticky="w")
-        self.plot = PlotArea(self.body, figsize=(10, 5.2))
+        self.plot = PlotArea(self.body, figsize=(10, 5.2), toolbar=False)
         self.plot.grid(row=3, column=0, sticky="nsew")
+        self.view = ISO_VIEW
+        if self.plot.figure is not None:
+            self.triad = Triad(self.plot, self._set_view)
+            self.triad.place(relx=1.0, rely=1.0, x=-8, y=-8, anchor="se")
+            self.plot.figure.canvas.mpl_connect("motion_notify_event", self._mouse_rotated)
+            ttk.Label(self.body, text="Drag to rotate, right-drag to zoom. Click an axis of the triad to look "
+                                      "along it, the ball for the isometric view.", style="Muted.TLabel").grid(
+                row=4, column=0, sticky="w", pady=(4, 0))
         self.body.rowconfigure(3, weight=1)
         self.body.columnconfigure(0, weight=1)
         self.geom = None
@@ -724,19 +733,30 @@ class DeformationPanel(SolvePanel):
         i, j = np.unravel_index(np.argmax(np.abs(V)), V.shape)
         self.summary.configure(text=f"{THEORY_LABEL[t]}:  largest {label.split()[0]} = {V[i, j]:.5g} m at "
                                     f"y = ±{abs(self.geom.y[j]):.3g} m;  range {V.min():.4g} … {V.max():.4g} m" +
-                                    ("   ·   the beam model has no axial (spanwise) displacement" if d == "Y" else ""))
+                                    ("   ·   the beam model has no axial (spanwise) displacement" if d == "Y" else "") +
+                                    (f"   ·   shape drawn × {self.scale.get()}" if self.scale.get() != "1" else ""))
         # deformed shape of this result only: X moves the wing chordwise, Z vertically, total both
         k = float(self.scale.get())
         _, _, ux_k, uz_k = self.geom.shape(dofs, k)
         X = self.geom.X0 + (ux_k if d in ("total", "X") else 0.0)
         Z = self.geom.Z0 + (uz_k if d in ("total", "Z") else 0.0)
         vmin, vmax = float(V.min()), float(V.max())
-        ax = self.geom.draw(fig, X, Z, V, vmin, vmax, label, view=(22, -60), axis=True)
-        shown = {"total": "deformed shape: u_x and u_z", "X": "deformed shape: u_x only",
-                 "Y": "no spanwise displacement in the beam model", "Z": "deformed shape: u_z only"}[d]
-        ax.set_title(f"{self.TITLES[d]}  ({shown}" +
-                     (f", × {self.scale.get()})" if self.scale.get() != "1" else ")"), fontsize=10)
+        name = {"total": "Total Deformation", "X": "X Deformation", "Y": "Y Deformation", "Z": "Z Deformation"}[d]
+        typ = "Total Deformation" if d == "total" else f"Directional Deformation ({d} Axis)"
+        self.ax = self.geom.draw(fig, X, Z, V, vmin, vmax, (name, [f"Type: {typ}"], "m"), view=self.view)
         self.plot.draw()
+
+    def _set_view(self, elev, azim):
+        self.view = (elev, azim)
+        if getattr(self, "ax", None) is not None:
+            self.ax.view_init(elev, azim)
+            self.plot.draw()
+
+    def _mouse_rotated(self, event):
+        ax = getattr(self, "ax", None)
+        if ax is not None and event.button is not None:
+            self.view = (ax.elev, ax.azim)
+            self.triad.set_view(ax.elev, ax.azim)
 
     def default_explanation(self):
         return static_explanation()

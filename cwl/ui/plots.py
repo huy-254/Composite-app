@@ -1,4 +1,5 @@
 """matplotlib embedded in tkinter, with a friendly message when matplotlib is not installed."""
+import tkinter as tk
 from tkinter import ttk
 
 try:
@@ -12,6 +13,7 @@ try:
 except ImportError:  # pragma: no cover - depends on the installation
     HAVE_MPL = False
 
+ISO_VIEW = (25, -60)   # default 3D view (elevation, azimuth)
 COLORS = ["#2563EB", "#C2410C", "#047857", "#7C3AED", "#B45309", "#DB2777"]
 
 
@@ -118,9 +120,9 @@ class Wing3D:
         zr = max(float(Z.max() - Z.min()) * 1.15, 0.10 * yr)
         return (xm - xr / 2, xm + xr / 2), (-span, span), (zm - zr / 2, zm + zr / 2)
 
-    def draw(self, fig, X, Z, values, vmin, vmax, label="", view=(25, -55), axis=True, ref=True, lims=None,
-             zoom=1.4):
-        """Draw on a cleared figure: 3D axes centred, colour bar on the right. Returns the axes."""
+    def draw(self, fig, X, Z, values, vmin, vmax, legend, view=ISO_VIEW, ref=True, lims=None, zoom=1.5):
+        """Draw on a cleared figure as ANSYS does: wing without axes, legend in the top right corner.
+        legend = (title, [extra lines such as 'Type: …'], unit). Returns the 3D axes."""
         import numpy as np
         from matplotlib.colors import BoundaryNorm
         fig.clear()
@@ -128,8 +130,9 @@ class Wing3D:
             fig.set_layout_engine("none")
         except (AttributeError, TypeError, ValueError):
             pass
-        ax = fig.add_axes([0.0, 0.0, 0.9, 1.0], projection="3d")
-        cax = fig.add_axes([0.91, 0.2, 0.014, 0.6])
+        w_in, h_in = fig.get_size_inches()
+        leg_w = min(0.42, 3.0 / max(w_in, 1e-3))          # about 3 inches for the legend
+        ax = fig.add_axes([0.0, 0.0, 1.0 - leg_w, 1.0], projection="3d")
         if vmax - vmin < 1e-15:
             vmax = vmin + 1e-15
         levels = np.linspace(vmin, vmax, len(BANDS) + 1)
@@ -137,13 +140,12 @@ class Wing3D:
         cmap = band_cmap()
         V = np.asarray(values)
         Vf = (V[:-1, :-1] + V[1:, 1:] + V[:-1, 1:] + V[1:, :-1]) / 4
-        fc = cmap(norm(Vf))
-        ax.plot_surface(X, self.Y, Z, facecolors=fc, shade=True, lightsource=None, linewidth=0,
+        ax.plot_surface(X, self.Y, Z, facecolors=cmap(norm(Vf)), shade=True, linewidth=0,
                         antialiased=False, rstride=1, cstride=1)
         if ref:
             n = X.shape[0] // 2
             for row in (0, n):        # undeformed leading and trailing edges
-                ax.plot(self.X0[row], self.y, self.Z0[row], "--", color="#9CA3AF", lw=0.7)
+                ax.plot(self.X0[row], self.y, self.Z0[row], "-", color="#6B7280", lw=0.6)
         xl, yl, zl = lims or self.limits(X, Z)
         ax.set_xlim(*xl)
         ax.set_ylim(*yl)
@@ -153,23 +155,141 @@ class Wing3D:
         except TypeError:
             ax.set_box_aspect((xl[1] - xl[0], yl[1] - yl[0], zl[1] - zl[0]))
         ax.view_init(*view)
-        if axis:
-            from matplotlib.ticker import MaxNLocator
-            ax.set_xlabel("x (m)", labelpad=2)
-            ax.set_ylabel("y (m)", labelpad=6)
-            ax.set_zlabel("z (m)", labelpad=2)
-            ax.xaxis.set_major_locator(MaxNLocator(2))
-            ax.yaxis.set_major_locator(MaxNLocator(5))
-            ax.zaxis.set_major_locator(MaxNLocator(2))
-            ax.tick_params(labelsize=7, pad=0)
-            for a in (ax.xaxis, ax.yaxis, ax.zaxis):
-                a._axinfo["grid"]["color"] = (0.85, 0.85, 0.85, 0.6)
-                a._axinfo["grid"]["linewidth"] = 0.5
-        else:
-            ax.set_axis_off()
-        import matplotlib.cm as cm
-        sm = cm.ScalarMappable(norm=norm, cmap=cmap)
-        cb = fig.colorbar(sm, cax=cax, ticks=levels)
-        cb.ax.set_yticklabels([f"{v:.3g}" for v in levels], fontsize=8)
-        cb.set_label(label)
+        ax.set_axis_off()
+        bottom = min(0.45, (Triad.SIZE + 16) / fig.dpi / max(h_in, 1e-3))   # keep clear of the axis triad
+        legend_box(fig, [1.0 - leg_w + 0.01, bottom, leg_w - 0.02, 0.97 - bottom], legend, levels)
         return ax
+
+
+# views of the axis triad: camera on the +X side looking back to the origin, and so on
+TRIAD_VIEWS = {"X": (0, 0), "-X": (0, 180), "Y": (0, 90), "-Y": (0, -90), "Z": (90, -90), "-Z": (-90, -90),
+               "iso": ISO_VIEW}
+
+
+def legend_box(fig, rect, legend, levels):
+    """ANSYS-style legend: title, extra lines, unit, then 9 colour bands with the values at the band
+    limits; the largest and the smallest values in bold with Max / Min."""
+    from matplotlib.patches import Rectangle
+    title, lines, unit = legend
+    ax = fig.add_axes(rect)
+    ax.set_axis_off()
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    h_in = fig.get_size_inches()[1] * rect[3]
+    pt = 1 / 72 / max(h_in, 1e-3)                     # one point as a fraction of the box height
+    y = 1.0
+    ax.text(0.0, y, title, fontsize=16, fontweight="bold", va="top")
+    y -= 22 * pt
+    for line in list(lines) + [f"Unit: {unit}"]:
+        ax.text(0.0, y, line, fontsize=11, va="top", color="#374151")
+        y -= 15 * pt
+    y -= 10 * pt
+    h = min(20 * pt, (y - 0.01) / len(BANDS))          # 20 pt per band when there is room
+    tiny = 1e-6 * max(abs(levels[0]), abs(levels[-1]))
+    values = [0.0 if abs(v) < tiny else float(v) for v in levels]
+    for i, color in enumerate(reversed(BANDS)):
+        ax.add_patch(Rectangle((0.0, y - (i + 1) * h), 0.12, h, color=color, ec="none"))
+    for i, v in enumerate(reversed(values)):
+        yy = y - i * h
+        if i == 0:
+            ax.text(0.16, yy, f"{v:.4g} Max", fontsize=16, fontweight="bold", va="center")
+        elif i == len(values) - 1:
+            ax.text(0.16, yy, f"{v:.4g} Min", fontsize=16, fontweight="bold", va="center")
+        else:
+            ax.text(0.16, yy, f"{v:.4g}", fontsize=14, va="center")
+    return ax
+
+
+class Triad(tk.Canvas):
+    """Axis triad (ANSYS style) for the corner of a 3D view: X red, Y green, Z blue, cyan ball at the
+    origin. Click an axis to look along it, the ball for the isometric view. The negative ends are
+    hidden; moving the mouse near one shows it, and it can then be clicked."""
+    SIZE = 120
+    COLORS = {"X": "#DC2626", "Y": "#16A34A", "Z": "#2563EB"}
+    LIGHT = {"X": "#FCA5A5", "Y": "#86EFAC", "Z": "#93C5FD"}      # negative ends, shown on hover
+
+    def __init__(self, parent, on_view, background="#FFFFFF"):
+        super().__init__(parent, width=self.SIZE, height=self.SIZE, background=background, highlightthickness=0,
+                         cursor="hand2")
+        self.on_view = on_view
+        self.view = ISO_VIEW
+        self.hover = None
+        self.bind("<Motion>", self._motion)
+        self.bind("<Leave>", lambda e: self._set_hover(None))
+        self.bind("<Button-1>", self._click)
+        self.draw()
+
+    def set_view(self, elev, azim):
+        self.view = (elev, azim)
+        self.draw()
+
+    def _tips(self):
+        """Screen position (pixels in this canvas) of the six axis ends and of the origin."""
+        import numpy as np
+        el, az = np.radians(self.view[0]), np.radians(self.view[1])
+        right = np.array([-np.sin(az), np.cos(az), 0.0])
+        up = np.array([-np.cos(az) * np.sin(el), -np.sin(az) * np.sin(el), np.cos(el)])
+        c = self.SIZE / 2
+        L = self.SIZE * 0.30
+        tips = {"iso": (c, c)}
+        for name, d in (("X", (1, 0, 0)), ("Y", (0, 1, 0)), ("Z", (0, 0, 1))):
+            d = np.array(d, dtype=float)
+            px, py = d @ right, d @ up
+            tips[name] = (c + L * px, c - L * py)
+            tips["-" + name] = (c - L * px, c + L * py)
+        return tips
+
+    def draw(self):
+        self.delete("all")
+        tips = self._tips()
+        c = self.SIZE / 2
+        font = (theme_family(), 10, "bold")
+        if self.hover and self.hover.startswith("-"):
+            name = self.hover[1:]
+            x, y = tips[self.hover]
+            self.create_line(c, c, x, y, fill=self.LIGHT[name], width=3, arrow="last", arrowshape=(9, 11, 4))
+            self.create_oval(x - 9, y - 9, x + 9, y + 9, outline="#111827", dash=(2, 2))
+            self.create_text(x + (x - c) * 0.35, y + (y - c) * 0.35, text="−" + name, fill=self.COLORS[name],
+                             font=font)
+        for name in ("X", "Y", "Z"):
+            x, y = tips[name]
+            if abs(x - c) + abs(y - c) < 3:                # axis points at the viewer
+                continue
+            self.create_line(c, c, x, y, fill=self.COLORS[name], width=4 if self.hover == name else 3,
+                             arrow="last", arrowshape=(9, 11, 4))
+            self.create_text(x + (x - c) * 0.35, y + (y - c) * 0.35, text=name, fill=self.COLORS[name], font=font)
+        r = 8 if self.hover == "iso" else 7
+        self.create_oval(c - r, c - r, c + r, c + r, fill="#22D3EE", outline="#0E7490")
+        for name in ("X", "Y", "Z"):                         # axis pointing at the viewer: letter on the ball
+            x, y = tips[name]
+            if abs(x - c) + abs(y - c) < 3:
+                self.create_text(c, c, text=name, fill=self.COLORS[name], font=font)
+
+    def _pick(self, event):
+        tips = self._tips()
+        best, dist = None, 14.0
+        for name, (x, y) in tips.items():
+            d = ((event.x - x) ** 2 + (event.y - y) ** 2) ** 0.5
+            if d < dist:
+                best, dist = name, d
+        return best
+
+    def _set_hover(self, name):
+        if name != self.hover:
+            self.hover = name
+            self.draw()
+
+    def _motion(self, event):
+        self._set_hover(self._pick(event))
+
+    def _click(self, event):
+        name = self._pick(event)
+        if name:
+            self.view = TRIAD_VIEWS[name]
+            self.draw()
+            self.on_view(*self.view)
+
+
+def theme_family():
+    from . import theme
+    return theme.FAMILY
