@@ -453,6 +453,9 @@ class ModeShapesPanel(Panel):
                                                                                          pady=(4, 0))
         self.screen.pack(fill="both", expand=True)
         self.screen.bind("<Configure>", self._resized)
+        self.prep_label = tk.Label(self.screen, text="", background="#FFFFFF", foreground=theme.MUTED,
+                                   font=(theme.FAMILY, 9), padx=8, pady=3)
+        self._prep_job = None
         self.triad = Triad(self.screen, lambda el, az: self._view((el, az)))
         self.triad.place(relx=1.0, rely=1.0, x=-36, y=-8, anchor="se")
         # drag on the picture to turn the wing (the animation is rendered again when the mouse is released)
@@ -472,8 +475,7 @@ class ModeShapesPanel(Panel):
     def _view(self, v):
         self.view = v
         self.triad.set_view(*v)
-        self.cache.clear()
-        self._show_frame()
+        self._restart_frames()
 
     def _drag_start(self, event):
         self._drag_from = (event.x, event.y, self.view)
@@ -511,8 +513,44 @@ class ModeShapesPanel(Panel):
     def _set_size(self, size):
         self._resize_job = None
         self.size = size
+        self._restart_frames()
+
+    def _phases(self):
+        """The different phase values sin(2 pi k / FRAMES) of one period (13 of the 24 frames)."""
+        seen = []
+        for k in range(self.FRAMES):
+            v = round(math.sin(2 * math.pi * k / self.FRAMES), 6)
+            if v not in seen:
+                seen.append(v)
+        return seen
+
+    def _restart_frames(self):
+        """New mode, view or size: show the current frame at once, then render the other frames one by one
+        while the program is idle; the animation starts when all of them are ready (smooth from the start)."""
         self.cache.clear()
+        if getattr(self, "_prep_job", None):
+            self.after_cancel(self._prep_job)
+        self._prep_job = None
         self._show_frame()
+        if self.size is not None:
+            self._prep_job = self.after(20, self._prepare_step)
+
+    def _prepare_step(self):
+        self._prep_job = None
+        if not self.winfo_exists() or self.size is None:
+            return
+        todo = [v for v in self._phases() if v not in self.cache]
+        if not todo:
+            self.prep_label.place_forget()
+            return
+        n = len(self._phases())
+        self.prep_label.configure(text=f"Preparing the animation… {n - len(todo) + 1}/{n}")
+        self.prep_label.place(x=10, y=8)
+        self._image(todo[0])
+        self._prep_job = self.after(1, self._prepare_step)
+
+    def _ready(self):
+        return all(v in self.cache for v in self._phases())
 
     def _new_mode(self):
         if self.res is None:
@@ -544,8 +582,7 @@ class ModeShapesPanel(Panel):
                             "a mode shape is arbitrary: it is scaled so that the largest displacement is 10 % of "
                             "the half span (or the largest twist 30°). Colour = total displacement.")])
         self.explain(self._mode_text)
-        self.cache.clear()
-        self._show_frame()
+        self._restart_frames()
         if self.playing and self._job is None:
             self._job = self.after(self.DELAY, self._tick)
 
@@ -579,14 +616,17 @@ class ModeShapesPanel(Panel):
         self._job = None
         if not self.playing or not self.winfo_exists():
             return
-        self.frame = (self.frame + 1) % self.FRAMES
-        self._show_frame()
+        if self._ready():                       # wait until every frame is rendered
+            self.frame = (self.frame + 1) % self.FRAMES
+            self._show_frame()
         self._job = self.after(self.DELAY, self._tick)
 
     def on_hidden(self):
-        if self._job:                      # no animation while the page is not on screen
-            self.after_cancel(self._job)
-            self._job = None
+        for name in ("_job", "_prep_job"):  # no animation and no rendering while the page is not on screen
+            job = getattr(self, name, None)
+            if job:
+                self.after_cancel(job)
+            setattr(self, name, None)
 
     def on_shown(self):
         super().on_shown()
@@ -596,9 +636,11 @@ class ModeShapesPanel(Panel):
             self.explain(self._mode_text)
         if self.playing and self._job is None:
             self._job = self.after(self.DELAY, self._tick)
+        if self.size is not None and not self._ready() and self._prep_job is None:
+            self._prep_job = self.after(20, self._prepare_step)
 
     def destroy(self):
-        for job in (self._job, self._resize_job):
+        for job in (self._job, self._resize_job, getattr(self, "_prep_job", None)):
             if job:
                 self.after_cancel(job)
         self._job = self._resize_job = None
