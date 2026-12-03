@@ -10,104 +10,131 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-SCALE = 4
-GRID = 24
+S = 64          # drawing size; icons are downsampled to 16 px (18 px for the top-level items)
+TOP = {"materials", "laminates", "geometry", "structure", "beam", "solution"}
+INK = (51, 65, 85, 255)          # outline
 
 
-def P(*pts):
-    return [(x * SCALE, y * SCALE) for x, y in pts]
+def rgb(h, a=255):
+    h = h.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 
 
-def arc(cx, cy, r, a0, a1, n=24):
-    return [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)))
-            for a in [a0 + (a1 - a0) * i / n for i in range(n + 1)]]
-
-
-def airfoil(x0, x1, yc, t):
+def foil(x0, x1, yc, t, n=40):
     up = [(x0 + (x1 - x0) * u, yc - t * 5 * (0.2969 * math.sqrt(u) - 0.126 * u - 0.3516 * u ** 2
                                              + 0.2843 * u ** 3 - 0.1015 * u ** 4) * (x1 - x0))
-          for u in [i / 20 for i in range(21)]]
+          for u in [(1 - math.cos(math.pi * i / n)) / 2 for i in range(n + 1)]]
     lo = [(x, 2 * yc - y) for x, y in reversed(up)]
     return up + lo
 
 
-# Each icon: list of (kind, points, closed)
-ICONS = {
-    "materials": [("line", [(9, 3), (15, 3)], False),
-                  ("line", [(10, 3), (10, 9), (4.5, 18.5), (5.5, 21), (18.5, 21), (19.5, 18.5), (14, 9), (14, 3)], False),
-                  ("line", [(7, 15), (17, 15)], False)],
-    "laminates": [("line", [(3, 4), (21, 4), (21, 8), (3, 8)], True),
-                  ("line", [(3, 10), (21, 10), (21, 14), (3, 14)], True),
-                  ("line", [(3, 16), (21, 16), (21, 20), (3, 20)], True),
-                  ("line", [(7, 4), (11, 8)], False), ("line", [(13, 10), (17, 14)], False)],
-    "geometry": [("line", [(2, 14), (9, 9), (22, 10), (22, 13.5), (9, 17)], True),
-                 ("line", [(9, 9), (9, 17)], False)],
-    "structure": [("line", [(5, 4), (19, 4), (19, 7), (14, 7), (14, 17), (19, 17), (19, 20), (5, 20), (5, 17),
-                            (10, 17), (10, 7), (5, 7)], True)],
-    "beam": [("line", [(3, 12), (21, 12)], False), ("line", [(3, 7), (3, 17)], False),
-             ("line", [(9, 10.5), (9, 13.5)], False), ("line", [(15, 10.5), (15, 13.5)], False),
-             ("line", [(21, 10.5), (21, 13.5)], False)],
-    "solution": [("line", [(2, 21), (22, 21)], False), ("line", [(5, 21), (5, 12)], False),
-                 ("line", [(10, 21), (10, 5)], False), ("line", [(15, 21), (15, 14)], False),
-                 ("line", [(20, 21), (20, 9)], False)],
-    "airfoil": [("line", airfoil(2, 22, 12, 0.14), True)],
-    "ribs": [("line", [(5, 4), (5, 20)], False), ("line", [(12, 4), (12, 20)], False),
-             ("line", [(19, 4), (19, 20)], False), ("line", [(2, 8), (22, 8)], False),
-             ("line", [(2, 16), (22, 16)], False)],
-    "section": [("line", airfoil(2, 22, 12, 0.16), True), ("line", [(8, 8.5), (8, 15.5)], False),
-                ("line", [(15, 9), (15, 15)], False)],
-    "viewer": [("line", arc(12, 21, 12, 222, 318) + arc(12, 3, 12, 42, 138), True),
-               ("line", arc(12, 12, 3, 0, 360), True)],
-    "loads": [("line", [(12, 3), (12, 16)], False), ("line", [(7, 11), (12, 16), (17, 11)], False),
-              ("line", [(4, 20.5), (20, 20.5)], False)],
-    "modal": [("line", [(2 + 20 * i / 40, 12 - 6 * math.sin(2 * math.pi * i / 40 * 1.5)) for i in range(41)], False)],
-    "static": [("line", [(3, 6), (21, 6)], False),
-               ("line", [(3 + 18 * i / 20, 6 + 12 * (i / 20) ** 2) for i in range(21)], False),
-               ("line", [(3, 3), (3, 9)], False)],
-    "result": [("line", arc(12, 12, 4, 0, 360), True)],
-    "safety": [("line", [(12, 3), (20, 6), (20, 12)] + arc(12, 12, 8, 0, 180)[1:-1] + [(4, 12), (4, 6)], True),
-               ("line", [(8.5, 12), (11, 14.5), (16, 9.5)], False)],
-    "plydetail": [("line", arc(10, 10, 6.5, 0, 360), True), ("line", [(15, 15), (21, 21)], False)],
-    "ply": [("line", [(4, 9), (20, 9), (20, 15), (4, 15)], True), ("line", [(4, 12), (20, 12)], False)],
-    "laminate": [("line", [(4, 6), (20, 6), (20, 18), (4, 18)], True), ("line", [(4, 10), (20, 10)], False),
-                 ("line", [(4, 14), (20, 14)], False)],
-}
-
-COLORS = {"top": (55, 65, 81, 255), "child": (107, 114, 128, 255)}
-TOP = {"materials", "laminates", "geometry", "structure", "beam", "solution"}
+def layers(d, x0, x1, ys, colors, h=9, skew=0):
+    for y, c in zip(ys, colors):
+        d.polygon([(x0 + skew, y), (x1 + skew, y), (x1, y + h), (x0, y + h)], fill=rgb(c), outline=INK, width=3)
 
 
-def render(shapes, size, color):
-    big = Image.new("RGBA", (GRID * SCALE, GRID * SCALE), (0, 0, 0, 0))
-    d = ImageDraw.Draw(big)
-    width = int(1.9 * SCALE)
-    for kind, pts, closed in shapes:
-        pts = P(*pts)
-        if closed:
-            pts = pts + [pts[0]]
-        d.line(pts, fill=color, width=width, joint="curve")
-        for x, y in (pts[0], pts[-1]):
-            d.ellipse([x - width / 2, y - width / 2, x + width / 2, y + width / 2], fill=color)
-    return big.resize((size, size), Image.LANCZOS)
+def draw(name):
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    if name == "materials":            # a ply: fibre layer with fibres
+        d.rounded_rectangle([6, 22, 58, 42], radius=6, fill=rgb("#FDBA74"), outline=INK, width=3)
+        for x in range(14, 54, 8):
+            d.line([(x, 25), (x - 6, 39)], fill=rgb("#C2410C"), width=3)
+        d.ellipse([40, 4, 60, 24], fill=rgb("#22C55E"), outline=INK, width=3)
+        d.line([(50, 9), (50, 19)], fill=(255, 255, 255, 255), width=4)
+        d.line([(45, 14), (55, 14)], fill=(255, 255, 255, 255), width=4)
+    elif name == "laminates":          # stack of plies
+        layers(d, 6, 46, [10, 22, 34, 46], ["#93C5FD", "#FDBA74", "#86EFAC", "#93C5FD"], h=9, skew=10)
+    elif name == "geometry":           # wing planform with spars
+        d.polygon([(4, 18), (34, 18), (60, 26), (60, 38), (34, 46), (4, 46)], fill=rgb("#BFDBFE"), outline=rgb("#1D4ED8"),
+                  width=3)
+        d.line([(4, 26), (34, 26), (60, 30)], fill=rgb("#EA580C"), width=3)
+        d.line([(4, 38), (34, 38), (60, 35)], fill=rgb("#EA580C"), width=3)
+    elif name == "airfoil":
+        d.polygon(foil(4, 60, 34, 0.22), fill=rgb("#BFDBFE"), outline=rgb("#1D4ED8"), width=3)
+    elif name == "ribs":
+        d.polygon([(4, 16), (60, 22), (60, 42), (4, 48)], fill=rgb("#E0F2FE"), outline=rgb("#0369A1"), width=3)
+        for x in (16, 30, 44):
+            y0, y1 = 16 + 6 * x / 56, 48 - 6 * x / 56
+            d.line([(x, y0), (x, y1)], fill=rgb("#B45309"), width=5)
+    elif name == "structure":          # I-beam
+        d.polygon([(10, 8), (54, 8), (54, 18), (37, 18), (37, 46), (54, 46), (54, 56), (10, 56), (10, 46), (27, 46),
+                   (27, 18), (10, 18)], fill=rgb("#94A3B8"), outline=INK, width=3)
+    elif name == "section":            # airfoil section with two spars
+        d.polygon(foil(3, 61, 32, 0.24), fill=(255, 255, 255, 255), outline=rgb("#1D4ED8"), width=3)
+        d.rectangle([18, 22, 24, 42], fill=rgb("#EA580C"))
+        d.rectangle([40, 25, 45, 39], fill=rgb("#EA580C"))
+    elif name == "viewer":             # eye
+        d.ellipse([4, 16, 60, 48], fill=(255, 255, 255, 255), outline=rgb("#0E7490"), width=4)
+        d.ellipse([22, 20, 42, 44], fill=rgb("#06B6D4"), outline=rgb("#0E7490"), width=3)
+        d.ellipse([28, 26, 36, 38], fill=INK)
+    elif name == "beam":               # clamped beam with nodes
+        d.rectangle([4, 10, 12, 54], fill=rgb("#CBD5E1"), outline=INK, width=3)
+        for y in range(14, 54, 8):
+            d.line([(4, y + 6), (12, y)], fill=INK, width=2)
+        d.rectangle([12, 26, 60, 38], fill=rgb("#60A5FA"), outline=INK, width=3)
+        for x in (26, 40, 54):
+            d.ellipse([x - 4, 28, x + 4, 36], fill=(255, 255, 255, 255), outline=INK, width=2)
+    elif name == "solution":           # coloured bar chart
+        for x, h, c in ((8, 22, "#60A5FA"), (24, 34, "#34D399"), (40, 46, "#F59E0B")):
+            d.rectangle([x, 58 - h, x + 12, 58], fill=rgb(c), outline=INK, width=3)
+        d.line([(4, 59), (60, 59)], fill=INK, width=3)
+    elif name == "loads":              # two red arrows down
+        for x in (20, 44):
+            d.line([(x, 6), (x, 40)], fill=rgb("#DC2626"), width=6)
+            d.polygon([(x - 10, 36), (x + 10, 36), (x, 54)], fill=rgb("#DC2626"))
+        d.line([(6, 58), (58, 58)], fill=INK, width=4)
+    elif name == "modal":              # vibration mode
+        pts = [(4 + i, 32 - 18 * math.sin(2 * math.pi * i / 56 * 1.0)) for i in range(0, 57, 2)]
+        d.line(pts, fill=rgb("#7C3AED"), width=6, joint="curve")
+        d.line([(4, 32), (60, 32)], fill=rgb("#C4B5FD"), width=2)
+    elif name == "static":             # bent cantilever with a tip load
+        d.rectangle([4, 12, 10, 52], fill=rgb("#CBD5E1"), outline=INK, width=2)
+        pts = [(10 + i, 22 + 0.006 * i ** 2) for i in range(0, 45, 3)]
+        d.line(pts, fill=rgb("#2563EB"), width=7, joint="curve")
+        d.line([(54, 30), (54, 54)], fill=rgb("#DC2626"), width=5)
+        d.polygon([(47, 50), (61, 50), (54, 61)], fill=rgb("#DC2626"))
+    elif name == "result":             # contour plot (blue to red bands)
+        bands = ["#1D4ED8", "#06B6D4", "#22C55E", "#FACC15", "#EF4444"]
+        for i, c in enumerate(bands):
+            d.rectangle([8 + i * 10, 12, 18 + i * 10, 52], fill=rgb(c))
+        d.rectangle([8, 12, 58, 52], outline=INK, width=3)
+    elif name == "safety":             # green shield with a check
+        d.polygon([(32, 4), (56, 12), (54, 36), (32, 60), (10, 36), (8, 12)], fill=rgb("#22C55E"), outline=rgb("#15803D"),
+                  width=3)
+        d.line([(20, 32), (29, 41), (45, 23)], fill=(255, 255, 255, 255), width=6, joint="curve")
+    elif name == "plydetail":          # magnifier over layers
+        layers(d, 4, 40, [30, 40, 50], ["#93C5FD", "#FDBA74", "#93C5FD"], h=7)
+        d.ellipse([22, 4, 52, 34], fill=(255, 255, 255, 180), outline=INK, width=4)
+        d.line([(48, 30), (60, 44)], fill=INK, width=7)
+    elif name == "ply":                # one UD ply
+        d.rounded_rectangle([4, 22, 60, 42], radius=5, fill=rgb("#FDBA74"), outline=INK, width=3)
+        for x in range(12, 58, 8):
+            d.line([(x, 25), (x - 6, 39)], fill=rgb("#C2410C"), width=3)
+    elif name == "laminate":           # small stack
+        layers(d, 4, 50, [14, 26, 38], ["#93C5FD", "#FDBA74", "#93C5FD"], h=10, skew=8)
+    return img
+
+
+NAMES = ["materials", "laminates", "geometry", "structure", "beam", "solution", "airfoil", "ribs", "section", "viewer",
+         "loads", "modal", "static", "result", "safety", "plydetail", "ply", "laminate"]
 
 
 def main():
     out = ['"""Model-tree icons (PNG, base64). Generated by tools/make_icons.py - do not edit."""', "", "ICONS = {"]
-    for name, shapes in ICONS.items():
-        top = name in TOP
-        img = render(shapes, 18 if top else 16, COLORS["top" if top else "child"])
+    sheet = Image.new("RGBA", (len(NAMES) * 40, 40), (232, 238, 246, 255))
+    for i, name in enumerate(NAMES):
+        size = 18 if name in TOP else 16
+        img = draw(name).resize((size, size), Image.LANCZOS)
+        sheet.paste(img.resize((32, 32), Image.NEAREST), (i * 40 + 4, 4), img.resize((32, 32), Image.NEAREST))
         buf = io.BytesIO()
         img.save(buf, format="PNG", optimize=True)
         out.append(f'    "{name}": "{base64.b64encode(buf.getvalue()).decode()}",')
     out.append("}")
     target = Path(__file__).resolve().parent.parent / "cwl" / "ui" / "icons_data.py"
-    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("\n".join(out) + "\n", encoding="utf-8")
-    print(f"Wrote {len(ICONS)} icons to {target}")
-
-
-if __name__ == "__main__":
-    main()
+    print(f"Wrote {len(NAMES)} icons to {target}")
+    return sheet
 
 
 def make_app_icon():
@@ -131,4 +158,8 @@ def make_app_icon():
 
 
 if __name__ == "__main__":
+    import sys
+    sheet = main()
+    if len(sys.argv) > 1:
+        sheet.save(sys.argv[1])        # preview sheet of all icons
     make_app_icon()

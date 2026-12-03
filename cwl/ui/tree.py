@@ -88,14 +88,14 @@ class ModelTree(ttk.Frame):
     TOP = 6           # space above the first row
 
     def __init__(self, parent, on_select, on_context, width=270, **kw):
-        super().__init__(parent, style="Panel.TFrame", width=width, **kw)
+        super().__init__(parent, style="Sidebar.TFrame", width=width, **kw)
         self.on_select = on_select
         self.on_context = on_context
         self.images = {name: tk.PhotoImage(data=base64.b64decode(data)) for name, data in ICONS.items()}
         ttk.Label(self, text="MODEL TREE", style="TreeTitle.TLabel", padding=(14, 10, 12, 4)).pack(anchor="w")
-        box = ttk.Frame(self, style="Panel.TFrame")
+        box = ttk.Frame(self, style="Sidebar.TFrame")
         box.pack(fill="both", expand=True)
-        self.canvas = tk.Canvas(box, background=theme.PANEL_BG, highlightthickness=0, borderwidth=0,
+        self.canvas = tk.Canvas(box, background=theme.SIDEBAR, highlightthickness=0, borderwidth=0,
                                 width=width - 16, takefocus=1)
         sb = AutoScrollbar(box, orient="vertical", on_panel=True, command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=sb.set)
@@ -214,14 +214,14 @@ class ModelTree(ttk.Frame):
             xb = 12 + d * self.INDENT                    # centre of the ⊟/⊞ box column of this level
             kids = self._kids(n)
             if n == self._selected:
-                c.create_rectangle(xb + 24, y - 11, W - 2, y + 11, fill=theme.ACCENT_BG, outline="#BFD3FB")
+                c.create_rectangle(xb + 24, y - 11, W - 2, y + 11, fill=theme.ACCENT_BG, outline="#B6CCF5")
             elif n == self._hover:
-                c.create_rectangle(xb + 24, y - 11, W - 2, y + 11, fill="#ECEEF2", outline="")
-            if nd["parent"]:                            # connector from the parent's vertical line
-                c.create_line(xb - self.INDENT, y, xb + (0 if kids else 6), y, fill=line, dash=(1, 2))
-            if kids and nd["open"]:                     # vertical line down to the last child
+                c.create_rectangle(xb + 24, y - 11, W - 2, y + 11, fill="#DDE5F0", outline="")
+            if nd["parent"]:                            # from the parent's vertical line to this item
+                c.create_line(xb - self.INDENT, y, xb + (-5 if kids else 6), y, fill=line, dash=(1, 2))
+            if kids and nd["open"]:                     # vertical line under the ⊟ box, down to the last child
                 last = index[kids[-1]]
-                c.create_line(xb + self.INDENT, y + 6, xb + self.INDENT, self._y(last), fill=line, dash=(1, 2))
+                c.create_line(xb, y + 5, xb, self._y(last), fill=line, dash=(1, 2))
             if kids:
                 c.create_rectangle(xb - 4.5, y - 4.5, xb + 4.5, y + 4.5, fill="#FFFFFF", outline="#6B7280")
                 c.create_line(xb - 2.5, y, xb + 3, y, fill=theme.TEXT)

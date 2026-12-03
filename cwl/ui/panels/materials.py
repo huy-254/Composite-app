@@ -24,6 +24,8 @@ DIALOG_INFO = {
     "manual": "Create a ply by typing its elastic and strength properties directly.",
     "core": "Create an isotropic core material (foam) for sandwich laminates.",
     "library": "Create a ply from the reference data of a common prepreg or foam in the material library."}
+TILE_ICONS = {"fiber_matrix": "ply", "woven": "laminate", "manual": "plydetail", "core": "laminates",
+              "library": "materials"}
 DIALOG_TITLES = {"fiber_matrix": "Create Ply from Fiber and Matrix", "woven": "Create Woven Ply",
                  "manual": "Create Ply from Properties", "core": "Create Core Material",
                  "library": "Create Ply from Library"}
@@ -33,10 +35,11 @@ class MaterialsPanel(Panel):
     def __init__(self, parent, app):
         super().__init__(parent, app, "Create Ply")
         row = ttk.Frame(self.body)
-        row.pack(fill="x", pady=(0, 10))
-        ttk.Label(row, text="Create New Ply:").pack(side="left", padx=(0, 8))
-        for kind, label in NEW_PLY_BUTTONS:
-            ttk.Button(row, text=label, command=lambda k=kind: app.new_ply(k)).pack(side="left", padx=(0, 6))
+        row.pack(fill="x", pady=(0, 16))
+        ttk.Label(row, text="CREATE NEW PLY", style="Section.TLabel").grid(row=0, column=0, columnspan=5, sticky="w",
+                                                                            pady=(0, 6))
+        for i, (kind, label) in enumerate(NEW_PLY_BUTTONS):
+            self._tile(row, i, kind, label)
 
         cols = [("name", "Name", 200), ("kind", "Type", 120), ("t", "t (mm)", 70), ("E1", "E1 (GPa)", 80),
                 ("E2", "E2 (GPa)", 80), ("G12", "G12 (GPa)", 80), ("nu", "ν12", 60), ("rho", "ρ (kg/m³)", 80),
@@ -61,20 +64,46 @@ class MaterialsPanel(Panel):
                 fmt(p.get("E1c"), 4), fmt(p.get("E2c"), 4), fmt(p.get("G12c"), 4), fmt(p.get("nju12_c"), 3),
                 fmt(p.get("rho_c"), 5), ply.status()))
 
+    def _tile(self, row, i, kind, label):
+        """A clickable card: icon, name and the one-line description of the window it opens."""
+        card, hover = theme.CARD, "#EEF4FF"
+        f = tk.Frame(row, background=card, highlightthickness=1, highlightbackground=theme.BORDER, cursor="hand2")
+        f.grid(row=1, column=i, sticky="nsew", padx=(0, 10) if i < 4 else 0)
+        row.columnconfigure(i, weight=1, uniform="tiles")
+        icon = tk.Label(f, image=self.app.tree.images[TILE_ICONS[kind]], background=card)
+        icon.pack(anchor="w", padx=12, pady=(10, 2))
+        name = tk.Label(f, text=label, background=card, foreground=theme.ACCENT, font=(theme.FAMILY, 10, "bold"),
+                        anchor="w")
+        name.pack(fill="x", padx=12)
+        text = DIALOG_INFO[kind].replace("Create ", "", 1)
+        desc = tk.Label(f, text=text[0].upper() + text[1:], background=card, foreground=theme.MUTED,
+                        font=(theme.FAMILY, 9), justify="left", anchor="nw")
+        desc.pack(fill="both", expand=True, padx=12, pady=(2, 12))
+        f.bind("<Configure>", lambda e: desc.configure(wraplength=max(60, e.width - 26)))
+        parts = (f, icon, name, desc)
+
+        def paint(color, border):
+            f.configure(highlightbackground=border)
+            for w in parts:
+                w.configure(background=color)
+        for w in parts:
+            w.bind("<Button-1>", lambda e: self.app.new_ply(kind))
+            w.bind("<Enter>", lambda e: paint(hover, theme.ACCENT))
+            w.bind("<Leave>", lambda e: paint(card, theme.BORDER))
+
     def _open(self, _event):
         sel = self.table.selection()
         if sel:
             self.app.select(f"ply:{sel[0]}")
 
     def default_explanation(self):
-        return [("h", "Plies"),
-                ("p", "A ply (lamina) is one layer of composite. Create plies in one of five ways (each "
-                      "opens a window: Apply adds the ply, OK adds it and closes the window):"),
-                ("p", "•  Fiber and matrix — properties from the fiber and matrix by micromechanics."),
-                ("p", "•  Woven — a balanced 0/90 fabric built from two UD layers of an existing ply."),
-                ("p", "•  Manual — type the ply properties directly."),
-                ("p", "•  Core (foam) — an isotropic core material: E1 = E2 = E."),
-                ("p", "•  From library — reference data for common prepregs and foams.")]
+        blocks = [("h", "Create Ply"),
+                  ("p", "A ply (lamina) is one layer of composite. Each card above opens a window that creates a "
+                        "ply: Apply adds the ply to the project, OK adds it and closes the window, Cancel closes "
+                        "it without adding. Double-click a ply in the table to edit it.")]
+        for kind, label in NEW_PLY_BUTTONS:
+            blocks += [("h", label), ("p", DIALOG_INFO[kind])]
+        return blocks
 
 
 class PlyPanel(Panel):
@@ -150,7 +179,7 @@ class PlyPanel(Panel):
         name = value.strip()
         if name:
             self.ply.name = name
-            self.title_label.configure(text=f"Create Ply › {name}")
+            self.set_title(f"Create Ply › {name}")
             if self._live():
                 self.app.rename_tree_item(f"ply:{self.ply.id}", name)
 

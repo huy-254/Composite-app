@@ -1,4 +1,4 @@
-"""Fonts shipped with the program: Inter (interface) and JetBrains Mono (formulas).
+"""Fonts shipped with the program: Roboto (interface) and JetBrains Mono (formulas).
 
 The font files in cwl/ui/fonts are registered for this process only - nothing is installed on the
 computer, no administrator rights are needed. If registering fails, the system fonts are used.
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
-UI_FAMILY = "Inter"
+UI_FAMILY = "Roboto"
 MONO_FAMILY = "JetBrains Mono"
 _registered = None
 
@@ -49,7 +49,7 @@ def register():
 
 
 def setup_matplotlib():
-    """Use Inter in the plots as well."""
+    """Use Roboto in the plots as well."""
     try:
         from matplotlib import font_manager, rcParams
         for f in font_files():

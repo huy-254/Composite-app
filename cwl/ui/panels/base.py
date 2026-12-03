@@ -14,13 +14,18 @@ class Panel(ttk.Frame):
     def __init__(self, parent, app, title, scroll=False):
         super().__init__(parent)
         self.app = app
-        header = ttk.Frame(self, padding=(16, 10, 16, 8))
+        header = ttk.Frame(self, padding=(20, 12, 20, 10))
         header.pack(fill="x")
         self.header = header
-        self.title_label = ttk.Label(header, text=title, style="Header.TLabel")
-        self.title_label.pack(side="left")
+        # two-line title: the path in small grey text above, the page name large
+        titles = ttk.Frame(header)
+        titles.pack(side="left")
+        self.crumb_label = ttk.Label(titles, text="", style="Crumb.TLabel")
+        self.title_label = ttk.Label(titles, text="", style="Header.TLabel")
+        self.title_label.pack(side="bottom", anchor="w")
+        self.set_title(title)
         self.actions = ttk.Frame(header)
-        self.actions.pack(side="right")
+        self.actions.pack(side="right", anchor="s")
         self.header_line = ttk.Separator(self, orient="horizontal")
         self.header_line.pack(fill="x")
         if scroll:
@@ -31,6 +36,15 @@ class Panel(ttk.Frame):
         else:
             self.body = ttk.Frame(self, padding=16)
             self.body.pack(fill="both", expand=True)
+
+    def set_title(self, title):
+        parts = title.split(" › ")
+        self.title_label.configure(text=parts[-1])
+        if len(parts) > 1:
+            self.crumb_label.configure(text=" › ".join(parts[:-1]))
+            self.crumb_label.pack(side="top", anchor="w")
+        else:
+            self.crumb_label.pack_forget()
 
     @property
     def project(self):

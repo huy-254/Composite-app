@@ -26,7 +26,7 @@ def run(report_path=None):
     t0 = time.time()
     try:
         from .ui import fonts
-        check("interface fonts (Inter, JetBrains Mono)", fonts.register(),
+        check("interface fonts (Roboto, JetBrains Mono)", fonts.register(),
               f"{len(fonts.font_files())} files in {fonts.FONT_DIR.name}")
         prj = model.sample_project()
         check("plies and laminate", prj.laminates[0].status() == "ok",

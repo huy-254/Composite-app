@@ -7,7 +7,7 @@ from tkinter import filedialog, messagebox, ttk
 from ... import beam, solvers, wing
 from ...explanations import beam_explanation, modal_explanation, static_explanation
 from .. import theme
-from ..plots import COLORS, HAVE_MPL, ISO_VIEW, PlotArea, Triad, Wing3D
+from ..plots import COLORS, HAVE_MPL, ISO_VIEW, PlotArea, Triad, Wing3D, play_icon
 from ..widgets import Banner, FormGrid, fmt, AutoScrollbar
 from .base import Panel
 
@@ -434,7 +434,9 @@ class ModeShapesPanel(Panel):
                                 command=self._new_mode).pack(side="left", padx=4)
         self.title = ttk.Label(top, text="", style="Value.TLabel")
         self.title.pack(side="left", padx=12)
-        self.play_btn = ttk.Button(top, text="❚❚ Pause", command=self._toggle)
+        self._icons = {"pause": play_icon("pause"), "play": play_icon("play")}
+        self.play_btn = ttk.Button(top, text="Pause", image=self._icons["pause"], compound="left",
+                                   command=self._toggle)
         self.play_btn.pack(side="right")
 
         if not HAVE_MPL:
@@ -446,12 +448,18 @@ class ModeShapesPanel(Panel):
         self.fig = Figure(dpi=90)
         self.agg = FigureCanvasAgg(self.fig)
         self.screen = tk.Label(self.body, background="#FFFFFF", text="Preparing the animation…")
-        ttk.Label(self.body, text="Click an axis of the triad to look along it, the ball for the isometric view.",
-                  style="Muted.TLabel").pack(side="bottom", anchor="w", pady=(4, 0))
+        ttk.Label(self.body, text="Drag the wing to turn it. Click an axis of the triad to look along it, the ball "
+                                  "for the isometric view.", style="Muted.TLabel").pack(side="bottom", anchor="w",
+                                                                                         pady=(4, 0))
         self.screen.pack(fill="both", expand=True)
         self.screen.bind("<Configure>", self._resized)
         self.triad = Triad(self.screen, lambda el, az: self._view((el, az)))
-        self.triad.place(relx=1.0, rely=1.0, x=-8, y=-8, anchor="se")
+        self.triad.place(relx=1.0, rely=1.0, x=-36, y=-8, anchor="se")
+        # drag on the picture to turn the wing (the animation is rendered again when the mouse is released)
+        self.screen.bind("<ButtonPress-1>", self._drag_start)
+        self.screen.bind("<B1-Motion>", self._drag)
+        self.screen.bind("<ButtonRelease-1>", self._drag_end)
+        self.screen.configure(cursor="fleur")
         self.geom = Wing3D(self.project.section["rows"], self.project.wing().airfoil)
         self.playing = True
         self.frame = self.FRAMES // 4          # start at the largest deflection
@@ -467,9 +475,28 @@ class ModeShapesPanel(Panel):
         self.cache.clear()
         self._show_frame()
 
+    def _drag_start(self, event):
+        self._drag_from = (event.x, event.y, self.view)
+
+    def _drag(self, event):
+        if not hasattr(self, "_drag_from"):
+            return
+        x0, y0, (el, az) = self._drag_from
+        el = max(-90.0, min(90.0, el + (event.y - y0) * 0.4))
+        az = az - (event.x - x0) * 0.4
+        self._drag_view = (el, az)
+        self.triad.set_view(el, az)               # the triad follows at once
+
+    def _drag_end(self, _event):
+        v = getattr(self, "_drag_view", None)
+        self._drag_view = None
+        if v is not None:
+            self._view(v)
+
     def _toggle(self):
         self.playing = not self.playing
-        self.play_btn.configure(text="❚❚ Pause" if self.playing else "▶ Play")
+        self.play_btn.configure(text="Pause" if self.playing else "Play",
+                                image=self._icons["pause" if self.playing else "play"])
         if self.playing and self._job is None:
             self._tick()
 
@@ -506,6 +533,7 @@ class ModeShapesPanel(Panel):
         Xm, Zm, _, _ = self.geom.shape(self.dofs, -self.scale)
         self.vmax = float(np.hypot(ux, uz).max()) or 1e-12
         self.lims = self.geom.limits(np.concatenate([Xp, Xm]), np.concatenate([Zp, Zm]))
+        self.extremes = [(Xp, Zp), (Xm, Zm)]
         self.title.configure(text=f"{m['f']:.3f} Hz  ·  {'symmetric' if m['symmetry'] == 'sym' else 'antisymmetric'}"
                                   f"  ·  {m['kind']}")
         self._mode_text = ([("h", f"Mode {k + 1}: {m['f']:.3f} Hz ({THEORY_LABEL[self.theory.get()]})"),
@@ -533,7 +561,8 @@ class ModeShapesPanel(Panel):
         self.fig.set_size_inches(w / self.fig.dpi, h / self.fig.dpi)
         X, Z, ux, uz = self.geom.shape(self.dofs, self.scale * s)
         self.geom.draw(self.fig, X, Z, np.hypot(ux, uz), 0.0, self.vmax, self.legend, view=self.view,
-                       lims=self.lims, zoom=1.5)
+                       lims=self.lims, fit_to=self.extremes)
+        self.triad.place_configure(x=-int(self.geom.legend_px + 4))
         self.agg.draw()
         img = Image.frombuffer("RGBA", self.agg.get_width_height(), self.agg.buffer_rgba(), "raw", "RGBA", 0, 1)
         photo = ImageTk.PhotoImage(img)
@@ -690,9 +719,10 @@ class DeformationPanel(SolvePanel):
         self.view = ISO_VIEW
         if self.plot.figure is not None:
             self.triad = Triad(self.plot, self._set_view)
-            self.triad.place(relx=1.0, rely=1.0, x=-8, y=-8, anchor="se")
+            self.triad.place(relx=1.0, rely=1.0, x=-36, y=-8, anchor="se")
             self.plot.figure.canvas.mpl_connect("motion_notify_event", self._mouse_rotated)
-            ttk.Label(self.body, text="Drag to rotate, right-drag to zoom. Click an axis of the triad to look "
+            self.plot.figure.canvas.mpl_connect("button_release_event", self._mouse_released)
+            ttk.Label(self.body, text="Drag to rotate. Click an axis of the triad to look "
                                       "along it, the ball for the isometric view.", style="Muted.TLabel").grid(
                 row=4, column=0, sticky="w", pady=(4, 0))
         self.body.rowconfigure(3, weight=1)
@@ -744,12 +774,13 @@ class DeformationPanel(SolvePanel):
         name = {"total": "Total Deformation", "X": "X Deformation", "Y": "Y Deformation", "Z": "Z Deformation"}[d]
         typ = "Total Deformation" if d == "total" else f"Directional Deformation ({d} Axis)"
         self.ax = self.geom.draw(fig, X, Z, V, vmin, vmax, (name, [f"Type: {typ}"], "m"), view=self.view)
+        self.triad.place_configure(x=-int(self.geom.legend_px + 4))
         self.plot.draw()
 
     def _set_view(self, elev, azim):
         self.view = (elev, azim)
         if getattr(self, "ax", None) is not None:
-            self.ax.view_init(elev, azim)
+            self.geom.fit(self.ax, self.view)
             self.plot.draw()
 
     def _mouse_rotated(self, event):
@@ -757,6 +788,14 @@ class DeformationPanel(SolvePanel):
         if ax is not None and event.button is not None:
             self.view = (ax.elev, ax.azim)
             self.triad.set_view(ax.elev, ax.azim)
+
+    def _mouse_released(self, _event):
+        ax = getattr(self, "ax", None)
+        if ax is not None and (ax.elev, ax.azim) != getattr(self, "_fitted_view", None):
+            self.view = (ax.elev, ax.azim)
+            self.geom.fit(ax, self.view)          # the whole wing in view again after a rotation
+            self._fitted_view = self.view
+            self.plot.draw()
 
     def default_explanation(self):
         return static_explanation()

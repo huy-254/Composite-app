@@ -171,7 +171,7 @@ class LaminatePanel(Panel):
         name = self.name_var.get().strip()
         if name:
             self.lam.name = name
-            self.title_label.configure(text=f"Create Laminate › {name}")
+            self.set_title(f"Create Laminate › {name}")
             self.app.rename_tree_item(f"lam:{self.lam.id}", name)
             self.app.mark_dirty()
 

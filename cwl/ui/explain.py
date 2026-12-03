@@ -25,7 +25,6 @@ def _is_num(text):
 class ExplanationPanel(ttk.Frame):
     def __init__(self, parent, mono, **kw):
         super().__init__(parent, **kw)
-        ttk.Separator(self, orient="horizontal").pack(fill="x")
         bar = ttk.Frame(self, style="ExplainBar.TFrame")
         bar.pack(fill="x")
         ttk.Label(bar, text="ⓘ  Explanation", style="ExplainBar.TLabel").pack(side="left", padx=10, pady=4)
@@ -34,7 +33,7 @@ class ExplanationPanel(ttk.Frame):
         self.body = ttk.Frame(self)
         self.body.pack(fill="both", expand=True)
         self.text = tk.Text(self.body, height=7, wrap="word", relief="flat", padx=12, pady=8, font="TkDefaultFont",
-                            background=theme.BG, foreground=theme.TEXT, cursor="arrow")
+                            background="#FBFCFE", foreground=theme.TEXT, cursor="arrow")
         sb = AutoScrollbar(self.body, orient="vertical", command=self.text.yview)
         self.text.configure(yscrollcommand=sb.set)
         self.text.pack(side="left", fill="both", expand=True)

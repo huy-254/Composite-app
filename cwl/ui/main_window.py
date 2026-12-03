@@ -54,6 +54,20 @@ class MainWindow:
         self.revision = 0          # increases with every change of the project
 
         self._build_menu()
+        # dark bar with the program name and the project file
+        bar = tk.Frame(root, background=theme.BRAND, height=38)
+        bar.pack(side="top", fill="x")
+        bar.pack_propagate(False)
+        try:
+            self._bar_icon = self._icon.subsample(max(1, self._icon.width() // 20))
+            tk.Label(bar, image=self._bar_icon, background=theme.BRAND).pack(side="left", padx=(14, 8))
+        except (AttributeError, tk.TclError):
+            pass
+        tk.Label(bar, text=APP_NAME, background=theme.BRAND, foreground="#FFFFFF",
+                 font=(theme.FAMILY, 11, "bold")).pack(side="left")
+        self.bar_project = tk.Label(bar, text="", background=theme.BRAND, foreground="#94A3B8",
+                                    font=(theme.FAMILY, 10))
+        self.bar_project.pack(side="left")
         outer = ttk.PanedWindow(root, orient="horizontal")
         outer.pack(fill="both", expand=True)
         self.tree = ModelTree(outer, self._on_select, self._on_context, width=270)
@@ -142,6 +156,8 @@ class MainWindow:
     def _update_title(self):
         star = "*" if self.project.dirty else ""
         self.root.title(f"{star}{self.project.name} — {APP_NAME}")
+        if hasattr(self, "bar_project"):
+            self.bar_project.configure(text=f"   ·   {self.project.name}{' (modified)' if star else ''}")
 
     def mark_dirty(self):
         self.revision += 1             # pages built before this change are rebuilt when shown again

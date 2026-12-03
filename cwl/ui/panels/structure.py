@@ -260,7 +260,7 @@ class ViewerPanel(Panel):
     zoom the section with the mouse wheel, pan by dragging, double-click to fit."""
 
     SKIN, SKIN_CORE, CAP, SIDE = "#4B5563", "#D6D3D1", "#1D4ED8", "#60A5FA"
-    FACE, FOAM, REINF = "#3B82F6", "#FDBA74", "#7C3AED"
+    FACE, FOAM, REINF = "#14B8A6", "#FDBA74", "#7C3AED"      # web (woven faces), foam core, skin reinforcement
 
     def __init__(self, parent, app):
         super().__init__(parent, app, "Structure Details › Section Viewer")
@@ -489,12 +489,16 @@ class ViewerPanel(Panel):
             # web: from the bottom of the upper cap to the top of the lower cap
             web_top = cap_u[len(cap_u) // 2:][::-1]
             web_bot = cap_l[len(cap_l) // 2:][::-1]
-            c.create_polygon(*flat(web_top + web_bot[::-1]), fill=self.FACE, outline=self.CAP)
+            c.create_polygon(*flat(web_top + web_bot[::-1]), fill=self.FACE, outline="#0F766E")
             core = zone[f"spar_{i}"]["core"] / r["c"]
             if core > 0:
-                ztop = min(z for _, z in web_top) - 0.0
-                zbot = max(z for _, z in web_bot)
-                c.create_rectangle(X(xs - core / 2), Z(ztop), X(xs + core / 2), Z(zbot), fill=self.FOAM, outline="")
+                # foam core between the web faces, from the bottom of the upper cap to the top of the lower
+                # cap (it follows the inclined caps, so there is no gap under them)
+                ca, cb = xs - core / 2, xs + core / 2
+                xs_core = [ca + (cb - ca) * k / 8 for k in range(9)]
+                top = [(x, wing._interp(web_top, x)) for x in xs_core]
+                bot = [(x, wing._interp(web_bot, x)) for x in xs_core]
+                c.create_polygon(*flat(top + bot[::-1]), fill=self.FOAM, outline="")
             c.create_polygon(*flat(cap_u), fill=self.CAP, outline=self.CAP)
             c.create_polygon(*flat(cap_l), fill=self.CAP, outline=self.CAP)
             d_side = zone["d_side"][i - 1] / r["c"]
@@ -525,8 +529,8 @@ class ViewerPanel(Panel):
                           justify="center")
         # legend and caption (fixed on the canvas)
         W, H = max(c.winfo_width(), 400), max(c.winfo_height(), 200)
-        legend = [("skin", self.SKIN), ("skin core", self.SKIN_CORE), ("web faces", self.FACE),
-                  ("web core", self.FOAM), ("spar caps", self.CAP), ("side caps", self.SIDE)] + \
+        legend = [("skin", self.SKIN), ("skin core", self.SKIN_CORE), ("web", self.FACE),
+                  ("foam core", self.FOAM), ("spar caps", self.CAP), ("side caps", self.SIDE)] + \
                  ([("skin reinforcement", self.REINF)] if zone["reinf"] else [])
         c.create_rectangle(0, 0, W, 28, fill=theme.PANEL_BG, outline="")
         x = 10
