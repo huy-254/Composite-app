@@ -153,11 +153,6 @@ class ModelTree(ttk.Frame):
                 self.nodes[node]["status"] = status
         self.redraw()
 
-    def set_label(self, node, label):
-        if node in self.nodes:
-            self.nodes[node]["label"] = label
-            self.redraw()
-
     def exists(self, node):
         return node in self.nodes
 

@@ -50,7 +50,6 @@ class Banner(ttk.Label):
 
     def __init__(self, parent, **kw):
         super().__init__(parent, padding=(10, 5), text=" ", anchor="w", **kw)
-        self._grid = None
 
     def show(self, text, kind="warn"):
         self.configure(text=text, style={"warn": "Warn.TLabel", "error": "Error.TLabel",
@@ -60,7 +59,6 @@ class Banner(ttk.Label):
         self.configure(text=" ", style="TLabel")
 
     def place_grid(self, **opts):
-        self._grid = opts
         self.grid(**opts)
 
 

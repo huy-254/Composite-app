@@ -1,5 +1,4 @@
 """Safety Factor (Tsai-Hill, buckling, von Mises) and Ply Detail."""
-import math
 import tkinter as tk
 from tkinter import ttk
 

@@ -8,11 +8,11 @@ from ... import beam, solvers, wing
 from ...explanations import beam_explanation, modal_explanation, static_explanation
 from .. import theme
 from ..plots import COLORS, HAVE_MPL, ISO_VIEW, PlotArea, Triad, Wing3D, play_icon
-from ..widgets import Banner, FormGrid, fmt, AutoScrollbar
+from ..widgets import Banner, FormGrid, AutoScrollbar
 from .base import Panel
 
 ERRORS = (beam.BeamError, wing.GeometryError, solvers.SolverError)
-THEORY_LABEL = {"eb": "Euler-Bernoulli", "timo": "Timoshenko"}
+THEORY_LABEL = beam.THEORIES
 
 
 # ---------------------------------------------------------------- helpers

@@ -9,7 +9,6 @@ solvers; this module only does the 3x3 algebra around them:
 """
 import math
 
-STRENGTH_KEYS = ("sLc_tens", "sLc_compr", "sTc_tens", "sTc_compr", "sLTc")
 
 
 # ---------- 3x3 algebra ----------

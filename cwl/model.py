@@ -100,9 +100,6 @@ class Ply:
     def is_outdated(self):
         return self.props is not None and self.props.get("_sig") != self.signature()
 
-    def is_ready(self):
-        return self.props is not None and not self.is_outdated() and self.thickness_mm() is not None
-
     def status(self):
         if self.props is None:
             return "not calculated"
@@ -225,7 +222,7 @@ class Project:
     def calculate_ply(self, ply):
         """Compute ply.props from its inputs. Raises InputError / SolverError."""
         if ply.kind != "woven":
-            t = _num(ply.thickness, "Ply thickness t", positive=True)
+            _num(ply.thickness, "Ply thickness t", positive=True)   # check only
         inp = ply.inputs
         if ply.kind == "fiber_matrix":
             vals = {}

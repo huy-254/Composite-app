@@ -118,7 +118,7 @@ class PlyPanel(Panel):
             self.header.pack_forget()
             self.header_line.pack_forget()
         else:
-            self.calc_button = self.add_action("Calculate", self.calculate, accent=True)
+            self.add_action("Calculate", self.calculate, accent=True)
         self.vars = {}
 
         self.banner = Banner(self.body)

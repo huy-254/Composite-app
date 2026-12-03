@@ -203,18 +203,6 @@ def static_analysis(rows, wing, theory, loads):
     return nodes
 
 
-def edge_displacements(rows, dofs):
-    """Displacements of the leading and trailing edges (as the mode-shape plot of main_CW.m).
-    dofs: per node (w, phi, u). Returns per node (ux_LE, uz_LE, ux_TE, uz_TE)."""
-    out = []
-    for r, (w, ph, u) in zip(rows, dofs):
-        d_le = r["x_E"] * r["c"]
-        d_te = -(1 - r["x_E"]) * r["c"]
-        out.append((u + d_le * (math.cos(ph) - 1), w + d_le * math.sin(ph),
-                    u + d_te * (math.cos(ph) - 1), w + d_te * math.sin(ph)))
-    return out
-
-
 def mirror_mode(mode):
     """Full-wing vectors (w, phi, u per node, y from -span to span) of a half-wing mode."""
     v = mode["half"]

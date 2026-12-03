@@ -7,7 +7,7 @@ from tkinter import filedialog, messagebox, ttk
 from ... import solvers, wing
 from ...explanations import section_explanation
 from .. import theme
-from ..plots import COLORS, HAVE_MPL, PlotArea
+from ..plots import COLORS, PlotArea
 from ..widgets import Banner, fmt, AutoScrollbar
 from .base import Panel
 
@@ -412,8 +412,6 @@ class ViewerPanel(Panel):
         Z = lambda z: oz - z * s
         flat = lambda pts: [v for x, z in pts for v in (X(x), Z(z))]
         up, lo = wing.smooth_airfoil(w.airfoil, 160)
-        zu = lambda x: wing._interp(up, x)
-        zl = lambda x: wing._interp(lo, x)
 
         def slope(surf, x):
             h = 1e-4

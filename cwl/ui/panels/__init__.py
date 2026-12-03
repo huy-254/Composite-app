@@ -1,5 +1,4 @@
 """Content panels, one per kind of tree node."""
-from .base import Panel
 from .materials import MaterialsPanel, PlyPanel
 from .laminates import LaminatesPanel, LaminatePanel
 from .geometry import AirfoilPanel, GeometryPanel, RibsPanel
