@@ -4,7 +4,7 @@ Composite values follow the ANSYS Engineering Data "Composite Materials" library
 (ACP prepreg data); foam values follow typical cross-linked PVC foam datasheets
 (Divinycell H series). They are reference values - check them against your own data.
 
-Each entry gives the same keys as a ply (see OUTPUT_PARAMS in gui_ply.py).
+Each entry gives the same keys as a ply (model.PROP_KEYS).
 Strengths are positive magnitudes. Foams are treated as isotropic: E1c = E2c.
 """
 

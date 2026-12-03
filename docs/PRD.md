@@ -5,7 +5,7 @@
 | Tên phần mềm | **Composite Wing Lab** |
 | Trạng thái | Bản nháp v0.4 – cây mô hình có icon, nhánh Solution kiểu ANSYS (góp ý lần 3) |
 | Ngày | 01/12/2026 |
-| Mã nguồn hiện có | `composite_app.py`, `gui_ply.py`, `ply.f90`, `laminate.f90` (Python + Fortran); `main_CW.m`, `cross_section_analysis_CW.m`, `coupled_beam.m`, `BernoulliBeam.m`… (MATLAB) |
+| Mã nguồn hiện có | `ply.f90`, `laminate.f90` (Fortran; hai giao diện cũ `composite_app.py`, `gui_ply.py` đã bỏ 12/2026); `main_CW.m`, `cross_section_analysis_CW.m`, `coupled_beam.m`, `BernoulliBeam.m`… (MATLAB) |
 
 ---
 
