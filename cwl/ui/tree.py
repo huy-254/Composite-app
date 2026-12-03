@@ -106,6 +106,8 @@ class ModelTree(ttk.Frame):
         self._selected = None
         self._hover = None
         self._rows = []            # visible rows: (node, depth)
+        self._children = None      # cache: parent -> children
+        self._hover_item = None    # the hover highlight: one canvas item that is moved, not redrawn
         c = self.canvas
         c.bind("<Configure>", lambda e: self.redraw())
         c.bind("<Button-1>", self._click)
@@ -142,6 +144,7 @@ class ModelTree(ttk.Frame):
     def _add(self, node, parent, label, icon, bold=False, is_open=True):
         self.nodes[node] = dict(parent=parent, label=label, icon=icon, bold=bold, open=is_open, status=None)
         self.order.append(node)
+        self._children = None
 
     def refresh_marks(self, project):
         """Recompute the status marks and redraw."""
@@ -177,7 +180,11 @@ class ModelTree(ttk.Frame):
 
     # ------------------------------------------------------------ drawing
     def _kids(self, node):
-        return [n for n in self.order if self.nodes[n]["parent"] == node]
+        if self._children is None:                     # parent -> children, rebuilt when the items change
+            self._children = {}
+            for n in self.order:
+                self._children.setdefault(self.nodes[n]["parent"], []).append(n)
+        return self._children.get(node, [])
 
     def _visible(self, node="", depth=0):
         out = []
@@ -215,8 +222,6 @@ class ModelTree(ttk.Frame):
             kids = self._kids(n)
             if n == self._selected:
                 c.create_rectangle(xb + 24, y - 11, W - 2, y + 11, fill=theme.ACCENT_BG, outline="#B6CCF5")
-            elif n == self._hover:
-                c.create_rectangle(xb + 24, y - 11, W - 2, y + 11, fill="#DDE5F0", outline="")
             if nd["parent"]:                            # from the parent's vertical line to this item
                 c.create_line(xb - self.INDENT, y, xb + (-5 if kids else 6), y, fill=line, dash=(1, 2))
             if kids and nd["open"]:                     # vertical line under the ⊟ box, down to the last child
@@ -233,6 +238,23 @@ class ModelTree(ttk.Frame):
                           fill=theme.ACCENT_TEXT if n == self._selected else theme.TEXT,
                           font=(theme.FAMILY, 10, "bold" if nd["bold"] else "normal"))
         c.configure(scrollregion=(0, 0, W, 2 * self.TOP + len(rows) * self.ROW))
+        self._hover_item = c.create_rectangle(0, 0, 0, 0, fill="#DDE5F0", outline="", state="hidden")
+        c.tag_lower(self._hover_item)
+        self._place_hover()
+
+    def _place_hover(self):
+        """Move the hover highlight to the row under the mouse (no redraw of the tree)."""
+        c = self.canvas
+        if self._hover_item is None:
+            return
+        rows = {n: (i, d) for i, (n, d) in enumerate(self._rows)}
+        if self._hover in rows and self._hover != self._selected:
+            i, d = rows[self._hover]
+            y, xb = self._y(i), 12 + d * self.INDENT
+            c.coords(self._hover_item, xb + 24, y - 11, max(c.winfo_width(), 150) - 2, y + 11)
+            c.itemconfigure(self._hover_item, state="normal")
+        else:
+            c.itemconfigure(self._hover_item, state="hidden")
 
     def _see(self, node):
         rows = [n for n, _ in self._rows]
@@ -279,7 +301,7 @@ class ModelTree(ttk.Frame):
     def _set_hover(self, node):
         if node != self._hover:
             self._hover = node
-            self.redraw()
+            self._place_hover()
 
     def _move(self, step):
         rows = [n for n, _ in self._rows]
