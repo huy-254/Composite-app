@@ -20,9 +20,28 @@ a = Analysis(
     pathex=[ROOT],
     datas=datas,
     hiddenimports=["materials_library", "matplotlib.backends.backend_tkagg", "mpl_toolkits.mplot3d"],
-    excludes=["scipy", "pandas", "PyQt5", "PyQt6", "PySide2", "PySide6", "IPython", "notebook", "pytest"],
+    excludes=["scipy", "pandas", "PyQt5", "PyQt6", "PySide2", "PySide6", "IPython", "notebook", "pytest",
+              "matplotlib.backends.backend_qtagg", "matplotlib.backends.backend_qt5agg",
+              "matplotlib.backends.backend_gtk3agg", "matplotlib.backends.backend_gtk4agg",
+              "matplotlib.backends.backend_wxagg", "matplotlib.backends.backend_webagg", "matplotlib.tests",
+              "numpy.f2py", "tkinter.test", "lib2to3", "pydoc_data"],
     noarchive=False,
 )
+
+
+def _needed(dest):
+    """Leave out matplotlib data the program never uses: sample data, AFM/PDF core fonts, the fonts for
+    TeX-style mathematics (STIX, Computer Modern) and the serif fonts. DejaVu Sans stays as fallback."""
+    d = dest.replace("\\", "/")
+    if "mpl-data/sample_data" in d or "mpl-data/fonts/afm" in d or "mpl-data/fonts/pdfcorefonts" in d:
+        return False
+    if "mpl-data/fonts/ttf/" in d:
+        name = d.rsplit("/", 1)[-1]
+        return name.startswith(("DejaVuSans.", "DejaVuSans-", "DejaVuSansMono", "LastResort", "LICENSE"))
+    return True
+
+
+a.datas = [entry for entry in a.datas if _needed(entry[0])]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,

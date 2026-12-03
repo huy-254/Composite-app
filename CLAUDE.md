@@ -8,7 +8,8 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - G1–G5 xong, trên nhánh `claude/tender-cannon-vx8vi3` (chưa gộp vào `main`, chưa có pull request).
 - GitHub Actions `.github/workflows/build-windows.yml` build bộ cài Windows mỗi lần push
   (artifact `CompositeWingLab-windows`); publish một Release trên GitHub → workflow gắn file zip vào Release. Phiên Claude không tạo được Release (bị chặn), người dùng tự tạo trên web.
-- Kiểm thử: `python -m unittest discover tests` (40 test). Selftest: `python app.py --selftest`.
+- Kiểm thử: `python -m unittest discover tests` (43 test; `tests/test_ui.py` mở mọi trang, tự bỏ qua khi không có
+  màn hình, chạy được với `xvfb-run` trên Linux và chạy trên Windows CI). Selftest: `python app.py --selftest`.
 - 02/12/2026: đợt cải tiến giao diện theo phản hồi chạy thử (ẩn cửa sổ console khi gọi Fortran, Section Viewer
   vẽ đúng hình học + chọn vị trí trên hình chiếu bằng, cánh 3D có profile thật/đúng tỷ lệ, X/Y/Z Deformation,
   Safety Factor tick chọn đường) và tăng mũ dầm trước vùng 2. Đợt 2: X/Y/Z Deformation chỉ biến dạng theo phương đó,
@@ -22,9 +23,12 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
   (Airfoil, Ribs), Structure Details (Section Analysis, Section Viewer), Beam Model, Solution (Loads, Modal:
   Frequencies/Mode Shapes, Static: Total, X, Y, Z Deformation, Safety Factor › Ply Detail).
   Dấu trạng thái: ✓ xanh = xong, ⚡ vàng = cần tính lại, ? đỏ = thiếu/sai đầu vào.
-- Giao diện: font Inter + JetBrains Mono đóng gói trong `cwl/ui/fonts` (nạp riêng cho tiến trình), giao diện
-  phẳng (`theme.py`), AutoScrollbar tự ẩn nhưng giữ chỗ, nút Calculate/Run/Solve ẩn khi đã tính xong.
-- Hình 3D kiểu ANSYS: thang màu góc trên phải (Max/Min đậm), hệ trục `plots.Triad` bấm được ở góc dưới phải.
+- Giao diện: font Roboto (TTF hinted) + JetBrains Mono đóng gói trong `cwl/ui/fonts` (nạp riêng cho tiến trình;
+  Inter OTF đã bỏ vì hiển thị mảnh trên Windows/GDI), bảng màu nền xám xanh + thẻ trắng (`theme.py`), AutoScrollbar tự ẩn nhưng giữ chỗ, nút Calculate/Run/Solve ẩn khi đã tính xong.
+- Hình 3D kiểu ANSYS: nền xanh nhạt dần, thang màu cột phải (Max/Min đậm), hệ trục `plots.Triad` bấm được;
+  `Wing3D.fit` dùng chiếu vuông góc + tự tính zoom theo góc nhìn (không cắt cánh, chừa góc hệ trục).
+  Mode Shapes dựng trước 13 khung hình rồi mới chạy hoạt hình.
+- Đã bỏ hai chương trình cũ composite_app.py, gui_ply.py. Gói PyInstaller lọc bớt dữ liệu matplotlib không dùng.
 - Chỉ Tsai-Hill; profile NACA 4 chữ số + profile cánh mẫu; phần mềm không dùng Octave.
 - Vùng 2 (1.75–3.75 m): mũ dầm trước trên 16(woven/4UD)+woven, dưới 13(woven/4UD)+woven (đã sửa cả file .m).
 - Không cần LAPACK: trị riêng bằng lặp không gian con tự viết (`beam.f90`).
