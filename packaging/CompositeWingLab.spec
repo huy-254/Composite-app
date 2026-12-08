@@ -51,5 +51,6 @@ exe = EXE(
     name="CompositeWingLab",
     console=False,
     icon=os.path.join(SPECPATH, "app.ico"),
+    version=os.path.join(SPECPATH, "version_info.txt"),   # product name and version in the .exe properties
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="CompositeWingLab")

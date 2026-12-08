@@ -24,7 +24,17 @@ jobs:
           python-version: "3.12"
 
       - name: Install Python packages
-        run: python -m pip install -r requirements.txt pyinstaller
+        run: python -m pip install -r requirements.txt
+
+      # PyInstaller built from source, so that its bootloader (the start-up part of CompositeWingLab.exe)
+      # is compiled here with Visual Studio instead of using the prebuilt one shared by many programs.
+      # Antivirus programs and browsers then flag the package as suspicious much less often.
+      - name: Install PyInstaller with a bootloader compiled on this machine
+        env:
+          PYINSTALLER_COMPILE_BOOTLOADER: "1"
+        run: |
+          python -m pip install --no-binary pyinstaller "pyinstaller==6.22.3"
+          python -c "import PyInstaller, pathlib; d = pathlib.Path(PyInstaller.__file__).parent / 'bootloader' / 'Windows-64bit-intel'; [print(f.name, f.stat().st_size, f.stat().st_mtime) for f in sorted(d.glob('run*.exe'))]"
 
       - name: Unit tests (with the committed Fortran .exe files)
         run: python -m unittest discover tests -v
