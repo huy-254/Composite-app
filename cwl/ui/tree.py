@@ -129,7 +129,11 @@ class ModelTree(ttk.Frame):
         """Rebuild the whole tree for a project, keeping open/closed state where possible."""
         was_open = {n: d["open"] for n, d in self.nodes.items()}
         self.nodes, self.order = {}, []
+        from .. import edition
+        ed = edition()
         for node, parent, label, icon in FIXED_NODES:
+            if not ed.has(node):
+                continue
             self._add(node, parent, label, icon, bold=parent == "", is_open=was_open.get(node, True))
             if node == "materials":
                 for ply in project.plies:

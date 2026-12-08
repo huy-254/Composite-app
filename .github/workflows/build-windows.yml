@@ -42,13 +42,15 @@ jobs:
       - name: Build the package
         run: python -m PyInstaller --noconfirm packaging/CompositeWingLab.spec
 
-      - name: Self test of the packaged program
+      - name: Self test of the packaged programs
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "dist\CompositeWingLab\CompositeWingLab.exe" `
-                -ArgumentList "--selftest", "selftest.txt" -Wait -PassThru
-          Get-Content selftest.txt
-          if ($p.ExitCode -ne 0) { exit 1 }
+          foreach ($exe in "CompositeWingLab", "CompositeLab", "WingStructureLab") {
+            $p = Start-Process -FilePath "dist\CompositeWingLab\$exe.exe" `
+                  -ArgumentList "--selftest", "selftest_$exe.txt" -Wait -PassThru
+            Get-Content "selftest_$exe.txt"
+            if ($p.ExitCode -ne 0) { exit 1 }
+          }
 
       - name: Zip
         shell: pwsh

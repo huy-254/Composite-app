@@ -8,14 +8,14 @@ Checks that the Fortran solvers run on this computer and give the reference resu
 import math
 import time
 
-from . import APP_NAME, APP_VERSION, beam, model, strength
+from . import APP_VERSION, beam, edition, model, strength
 
 # Root section of the sample wing, from equivalent_beam_full_wing.txt (MATLAB)
 REFERENCE_ROOT = {"EI": 1.362415e6, "GJ": 8.366676e5, "EA": 5.153235e8, "m": 11.975964, "x_E": 0.256232}
 
 
 def run(report_path=None):
-    lines = [f"{APP_NAME} {APP_VERSION} - self test", ""]
+    lines = [f"{edition().name} {APP_VERSION} - self test", ""]
     ok = True
 
     def check(name, cond, detail=""):

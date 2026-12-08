@@ -96,3 +96,46 @@ class InterfaceSmokeTest(unittest.TestCase):
             tips = panel.triad._tips()
         self.assertEqual(panel.view, (25, -60))
         self.assertNoErrors("triad")
+
+
+@unittest.skipUnless(HAVE_DISPLAY, "tkinter display not available")
+class EditionsTest(unittest.TestCase):
+    """Composite Lab and Wing Structure Lab: the tree shows only their part and every page opens."""
+
+    def _run(self, key, expected_first, absent):
+        import cwl
+        from cwl import model
+        from cwl.ui.main_window import MainWindow
+        cwl.set_edition(key)
+        root = tk.Tk()
+        errors = []
+        try:
+            app = MainWindow(root)
+            root.report_callback_exception = lambda exc, val, tb: errors.append(f"{exc.__name__}: {val}")
+            prj = model.sample_project()
+            if key == "wing":
+                prj.run_section_analysis()
+                prj.run_modal()
+                prj.run_static()
+            app._set_project(prj)
+            root.update()
+            self.assertEqual(app.current_node, expected_first)
+            self.assertIn(cwl.edition().name, root.title())
+            for node in absent:
+                self.assertFalse(app.tree.exists(node), node)
+            for node in app.tree.order:
+                app.select(node)
+                end = time.time() + 0.15
+                while time.time() < end:
+                    root.update()
+                    time.sleep(0.02)
+            self.assertEqual(errors, [])
+        finally:
+            root.destroy()
+            cwl.set_edition("full")
+
+    def test_composite_lab(self):
+        self._run("laminate", "materials", ["geometry", "section", "solution", "sf"])
+
+    def test_wing_structure_lab(self):
+        self._run("wing", "geometry", ["materials", "laminates"])

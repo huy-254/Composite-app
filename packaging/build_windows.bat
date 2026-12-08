@@ -7,7 +7,10 @@ python -m PyInstaller --noconfirm packaging\CompositeWingLab.spec || goto :error
 start /wait "" dist\CompositeWingLab\CompositeWingLab.exe --selftest dist\selftest.txt
 type dist\selftest.txt
 echo.
-echo Package: dist\CompositeWingLab\CompositeWingLab.exe  (copy the whole CompositeWingLab folder)
+echo Package: dist\CompositeWingLab  (copy the whole folder)
+echo   CompositeWingLab.exe  full program
+echo   CompositeLab.exe      plies and laminates
+echo   WingStructureLab.exe  wing structure
 goto :eof
 :error
 echo Build failed.

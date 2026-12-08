@@ -45,6 +45,13 @@ Giao diện (12/2026): cây mô hình kiểu ANSYS với dấu trạng thái (�
 ? thiếu đầu vào); hình 3D có thang màu và hệ trục kiểu ANSYS (bấm trục để nhìn dọc trục,
 bấm quả cầu để về góc nhìn nghiêng); font Inter đóng gói kèm.
 
+Ba chương trình (cùng một bộ code, cùng thư mục cài):
+- CompositeWingLab.exe (python app.py)           - đầy đủ: ply, laminate, cánh, dầm, dao động, tĩnh, bền
+- CompositeLab.exe     (python composite_lab.py)  - chỉ tính ply và laminate (biểu tượng cam)
+- WingStructureLab.exe (python wing_structure_lab.py) - phần cánh: hình học đến hệ số an toàn (biểu tượng
+  xanh ngọc)
+Ba chương trình mở cùng loại file project (.cwl); mỗi chương trình chỉ hiện phần của mình.
+
 Bộ cài Windows (không cần cài Python) - G5:
 - Mỗi lần đẩy code lên GitHub, workflow "Build Windows package" (.github/workflows)
   chạy kiểm thử trên Windows, đóng gói và tạo file CompositeWingLab-windows.zip

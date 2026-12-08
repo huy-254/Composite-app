@@ -8,5 +8,53 @@ Package layout:
     ui        tkinter user interface (model tree + content area)
 """
 
+from dataclasses import dataclass
+
 APP_NAME = "Composite Wing Lab"
 APP_VERSION = "1.0"
+
+# Tree nodes of the two halves of the program
+LAMINATE_NODES = ("materials", "laminates")
+WING_NODES = ("geometry", "airfoil", "ribs", "structure", "section", "viewer", "beam", "solution", "loads", "modal",
+              "freq", "modes", "static", "total", "dir_x", "dir_y", "dir_z", "sf", "plydetail")
+
+
+@dataclass(frozen=True)
+class Edition:
+    """One program built from this code: the full Composite Wing Lab, or one of its two halves."""
+    key: str
+    name: str          # window title and name in the program
+    tagline: str       # under the name in the start window
+    exe: str           # name of the Windows program
+    nodes: tuple       # model-tree nodes shown (their plies / laminates included)
+    first: str         # node selected when a project opens
+    sample: str        # text of the "open the sample" command
+
+    def has(self, node):
+        """True if this edition shows a tree node (ply:… and lam:… follow their parent)."""
+        base = {"ply": "materials", "lam": "laminates"}.get(node.split(":", 1)[0], node) if ":" in node else node
+        return base in self.nodes
+
+
+EDITIONS = {
+    "full": Edition("full", "Composite Wing Lab", "Composite wing structures — teaching edition", "CompositeWingLab",
+                    LAMINATE_NODES + WING_NODES, "materials", "Open sample wing"),
+    "laminate": Edition("laminate", "Composite Lab", "Plies and laminates — teaching edition", "CompositeLab",
+                        LAMINATE_NODES, "materials", "Open sample plies and laminate"),
+    "wing": Edition("wing", "Wing Structure Lab", "Wing structure analysis — teaching edition", "WingStructureLab",
+                    WING_NODES, "geometry", "Open sample wing"),
+}
+_current = EDITIONS["full"]
+
+
+def edition():
+    """The edition this program runs as (set once at start, see app.py)."""
+    return _current
+
+
+def set_edition(key):
+    global _current
+    if key not in EDITIONS:
+        raise ValueError(f"unknown edition {key!r}; choose one of {', '.join(EDITIONS)}")
+    _current = EDITIONS[key]
+    return _current

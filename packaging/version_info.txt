@@ -1,5 +1,6 @@
 # Version resource of CompositeWingLab.exe (File > Properties > Details in Windows Explorer).
-# Used by packaging/CompositeWingLab.spec. Keep filevers/prodvers and the strings in step with cwl/__init__.py.
+# Template used by packaging/CompositeWingLab.spec for each program: {name}, {description}, {exe} are
+# filled in there. Keep filevers/prodvers and the version strings in step with cwl/__init__.py.
 VSVersionInfo(
   ffi=FixedFileInfo(
     filevers=(1, 0, 0, 0),
@@ -14,13 +15,13 @@ VSVersionInfo(
   kids=[
     StringFileInfo([
       StringTable('040904B0', [
-        StringStruct('CompanyName', 'Composite Wing Lab'),
-        StringStruct('FileDescription', 'Composite Wing Lab - teaching software for composite wing structures'),
+        StringStruct('CompanyName', 'Composite Wing Lab project'),
+        StringStruct('FileDescription', '{description}'),
         StringStruct('FileVersion', '1.0.0.0'),
-        StringStruct('InternalName', 'CompositeWingLab'),
+        StringStruct('InternalName', '{exe}'),
         StringStruct('LegalCopyright', 'Composite Wing Lab project'),
-        StringStruct('OriginalFilename', 'CompositeWingLab.exe'),
-        StringStruct('ProductName', 'Composite Wing Lab'),
+        StringStruct('OriginalFilename', '{exe}.exe'),
+        StringStruct('ProductName', '{name}'),
         StringStruct('ProductVersion', '1.0')
       ])
     ]),

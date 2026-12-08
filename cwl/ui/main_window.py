@@ -5,27 +5,43 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from .. import APP_NAME, APP_VERSION, model, solvers
+from .. import APP_VERSION, edition, model, solvers
 from . import theme
 from .explain import ExplanationPanel
 from .panels import panel_for
 from .start import CONFIG_DIR, StartWindow, add_recent
 from .tree import ModelTree
 
-QUICK_GUIDE = [
-    ("h", "Quick guide"),
-    ("p", "1. File › Open sample wing (or start a new project)."),
-    ("p", "2. Create Ply and Create Laminate: create plies and laminates, press Calculate, press ⓘ next to a result to "
-          "see how it is computed. (These two steps are for learning composites; the wing uses the sample layup.)"),
-    ("p", "3. Wing Geometry: change span, chords, spar positions, airfoil and ribs; the planform redraws."),
-    ("p", "4. Structure Details › Section Analysis: ▶ Run gives the equivalent beam properties along the span. "
-          "Section Viewer shows the cross-section at any y."),
-    ("p", "5. Beam Model: Euler-Bernoulli, Timoshenko or both."),
-    ("p", "6. Solution: set the Loads, then ▶ Solve all. Frequencies and Mode Shapes (animated), Static Analysis, "
-          "Total / X / Y / Z Deformation, Safety Factor and Ply Detail."),
-    ("p", "Marks in the model tree: ✓ (green) = results up to date; ⚡ (yellow) = not calculated yet or an input "
-          "changed, calculate / solve again; ? (red) = an input is missing or wrong. Save with Ctrl+S."),
+# (editions that show the step, text); the steps are numbered for the edition at hand
+QUICK_GUIDE_STEPS = [
+    (("full", "wing", "laminate"), "File › {sample} (or start a new project)."),
+    (("full", "laminate"), "Create Ply and Create Laminate: create plies and laminates, press Calculate, press ⓘ "
+                           "next to a result to see how it is computed."),
+    (("full",), "(Create Ply and Create Laminate are for learning composites; the wing uses the sample layup.)"),
+    (("full", "wing"), "Wing Geometry: change span, chords, spar positions, airfoil and ribs; the planform redraws."),
+    (("full", "wing"), "Structure Details › Section Analysis: ▶ Run gives the equivalent beam properties along the "
+                       "span. Section Viewer shows the cross-section at any y."),
+    (("full", "wing"), "Beam Model: Euler-Bernoulli, Timoshenko or both."),
+    (("full", "wing"), "Solution: set the Loads, then ▶ Solve all. Frequencies and Mode Shapes (animated), Static "
+                       "Analysis, Total / X / Y / Z Deformation, Safety Factor and Ply Detail."),
 ]
+
+
+def quick_guide_blocks():
+    ed = edition()
+    blocks, n = [("h", f"Quick guide — {ed.name}")], 0
+    for keys, text in QUICK_GUIDE_STEPS:
+        if ed.key in keys:
+            text = text.format(sample=ed.sample)
+            if text.startswith("("):
+                blocks.append(("p", text))
+            else:
+                n += 1
+                blocks.append(("p", f"{n}. {text}"))
+    blocks.append(("p", "Marks in the model tree: ✓ (green) = results up to date; ⚡ (yellow) = not calculated yet "
+                        "or an input changed, calculate / solve again; ? (red) = an input is missing or wrong. "
+                        "Save with Ctrl+S."))
+    return blocks
 
 FILETYPES = [("Composite Wing Lab project", "*" + model.FILE_EXTENSION), ("All files", "*.*")]
 
@@ -34,12 +50,13 @@ class MainWindow:
     def __init__(self, root):
         self.root = root
         theme.setup(root)
-        root.title(APP_NAME)
+        root.title(edition().name)
         root.geometry("1280x800")
         root.minsize(1000, 640)
         root.configure(background=theme.BG)
         try:
-            self._icon = tk.PhotoImage(file=str(Path(__file__).with_name("app_icon.png")))
+            name = {"full": "app_icon.png"}.get(edition().key, f"app_icon_{edition().key}.png")
+            self._icon = tk.PhotoImage(file=str(Path(__file__).with_name(name)))
             root.iconphoto(True, self._icon)
         except tk.TclError:
             pass
@@ -63,7 +80,7 @@ class MainWindow:
             tk.Label(bar, image=self._bar_icon, background=theme.BRAND).pack(side="left", padx=(14, 8))
         except (AttributeError, tk.TclError):
             pass
-        tk.Label(bar, text=APP_NAME, background=theme.BRAND, foreground="#FFFFFF",
+        tk.Label(bar, text=edition().name, background=theme.BRAND, foreground="#FFFFFF",
                  font=(theme.FAMILY, 11, "bold")).pack(side="left")
         self.bar_project = tk.Label(bar, text="", background=theme.BRAND, foreground="#94A3B8",
                                     font=(theme.FAMILY, 10))
@@ -93,7 +110,7 @@ class MainWindow:
         f = tk.Menu(bar, tearoff=0)
         f.add_command(label="New project", accelerator="Ctrl+N", command=self.new)
         f.add_command(label="Open project…", accelerator="Ctrl+O", command=self.open)
-        f.add_command(label="Open sample wing", command=self.open_sample)
+        f.add_command(label=edition().sample, command=self.open_sample)
         f.add_separator()
         f.add_command(label="Save", accelerator="Ctrl+S", command=self.save)
         f.add_command(label="Save as…", command=self.save_as)
@@ -103,15 +120,20 @@ class MainWindow:
         h = tk.Menu(bar, tearoff=0)
         h.add_command(label="Quick guide", command=self.quick_guide)
         h.add_command(label="About", command=lambda: messagebox.showinfo(
-            "About", f"{APP_NAME}\nVersion {APP_VERSION}\n\nTeaching software for composite wing structures:\n"
-                     "ply → laminate → wing section → equivalent beam → vibration and static response.",
+            "About", f"{edition().name}\nVersion {APP_VERSION}\n\n" + {
+                "full": "Teaching software for composite wing structures:\nply → laminate → wing section → "
+                        "equivalent beam → vibration and static response.",
+                "laminate": "Teaching software for composites:\nply properties (micromechanics, woven fabrics, "
+                            "library) and laminates (A, B, D matrices).",
+                "wing": "Teaching software for composite wing structures:\nwing section → equivalent beam → "
+                        "vibration and static response."}[edition().key],
             parent=self.root))
         bar.add_cascade(label="Help", menu=h)
         self.root.configure(menu=bar)
 
     # ---------- help and errors ----------
     def quick_guide(self):
-        self.explanation.show(QUICK_GUIDE)
+        self.explanation.show(quick_guide_blocks())
         if self.explanation.collapsed:
             self.explanation.toggle()
 
@@ -144,7 +166,8 @@ class MainWindow:
             self._load(win.choice[1])
 
     # ---------- project handling ----------
-    def _set_project(self, project, select="materials"):
+    def _set_project(self, project, select=None):
+        select = select or edition().first
         self.project = project
         self.current_node = None
         self.revision += 1
@@ -155,7 +178,7 @@ class MainWindow:
 
     def _update_title(self):
         star = "*" if self.project.dirty else ""
-        self.root.title(f"{star}{self.project.name} — {APP_NAME}")
+        self.root.title(f"{star}{self.project.name} — {edition().name}")
         if hasattr(self, "bar_project"):
             self.bar_project.configure(text=f"   ·   {self.project.name}{' (modified)' if star else ''}")
 

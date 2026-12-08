@@ -4,7 +4,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-from .. import APP_NAME, APP_VERSION
+from .. import APP_VERSION, edition
 
 CONFIG_DIR = Path.home() / ".composite_wing_lab"
 RECENT_FILE = CONFIG_DIR / "recent.json"
@@ -33,7 +33,7 @@ class StartWindow(tk.Toplevel):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.title(APP_NAME)
+        self.title(edition().name)
         self.resizable(False, False)
         self.transient(parent)
         self.choice = ("new",)
@@ -42,10 +42,10 @@ class StartWindow(tk.Toplevel):
         main.pack(fill="both", expand=True)
         left = ttk.Frame(main)
         left.grid(row=0, column=0, sticky="nw", padx=(0, 28))
-        ttk.Label(left, text=APP_NAME, style="Header.TLabel").pack(anchor="w")
-        ttk.Label(left, text="Composite wing structures — teaching edition", style="Muted.TLabel").pack(
+        ttk.Label(left, text=edition().name, style="Header.TLabel").pack(anchor="w")
+        ttk.Label(left, text=edition().tagline, style="Muted.TLabel").pack(
             anchor="w", pady=(2, 18))
-        for text, choice, accent in (("Open sample wing", ("sample",), True), ("New project", ("new",), False),
+        for text, choice, accent in ((edition().sample, ("sample",), True), ("New project", ("new",), False),
                                      ("Open project…", ("open",), False)):
             ttk.Button(left, text=text, width=26, style="Accent.TButton" if accent else "TButton",
                        command=lambda c=choice: self._choose(c)).pack(anchor="w", pady=4)
