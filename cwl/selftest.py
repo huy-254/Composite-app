@@ -8,7 +8,7 @@ Checks that the Fortran solvers run on this computer and give the reference resu
 import math
 import time
 
-from . import APP_VERSION, beam, edition, model, strength
+from . import APP_VERSION, beam, edition, model, strength, wing
 
 # Root section of the sample wing, from equivalent_beam_full_wing.txt (MATLAB)
 REFERENCE_ROOT = {"EI": 1.362415e6, "GJ": 8.366676e5, "EA": 5.153235e8, "m": 11.975964, "x_E": 0.256232}
@@ -29,6 +29,9 @@ def run(report_path=None):
         check("interface fonts (Roboto, JetBrains Mono)", fonts.register(),
               f"{len(fonts.font_files())} files in {fonts.FONT_DIR.name}")
         prj = model.sample_project()
+        # the MATLAB reference is the full sample wing (Wing Structure Lab starts from its tapered part)
+        prj.geometry = wing.default_geometry("full")
+        prj.loads = beam.default_loads("full")
         check("plies and laminate", prj.laminates[0].status() == "ok",
               f"D11 = {prj.laminates[0].results['D'][0][0]:.4f} N.m (expected 3574.6)")
         check("laminate D11", abs(prj.laminates[0].results["D"][0][0] - 3574.6) < 0.1)

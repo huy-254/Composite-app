@@ -61,7 +61,6 @@ def _version_file(name, description, exe):
     return path
 
 
-parts = []
 for script, name, description, exe_name, icon in PROGRAMS:
     a = Analysis(
         [os.path.join(ROOT, script)],
@@ -83,7 +82,5 @@ for script, name, description, exe_name, icon in PROGRAMS:
         icon=os.path.join(SPECPATH, icon),
         version=_version_file(name, description, exe_name),
     )
-    parts += [exe, a.binaries, a.datas]
-
-# one folder; the libraries are shared (the same files are collected only once)
-coll = COLLECT(*parts, name="CompositeWingLab")
+    # one independent folder per program (dist/<exe_name>): copying that folder alone is enough
+    COLLECT(exe, a.binaries, a.datas, name=exe_name)

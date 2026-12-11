@@ -30,8 +30,8 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
   Mode Shapes dựng trước 13 khung hình rồi mới chạy hoạt hình.
 - Ba chương trình từ một bộ code (`cwl.EDITIONS`, `cwl.edition()`): Composite Wing Lab (app.py, đầy đủ),
   Composite Lab (composite_lab.py, chỉ ply + laminate, icon cam), Wing Structure Lab (wing_structure_lab.py,
-  từ Wing Geometry, icon xanh ngọc). Cây lọc theo `Edition.has`; gói PyInstaller: 1 thư mục, 3 .exe dùng chung
-  `_internal`; bootloader biên dịch trên CI; version_info.txt là mẫu cho từng .exe.
+  từ Wing Geometry, icon xanh ngọc). Cây lọc theo `Edition.has`; gói PyInstaller: 3 thư mục độc lập
+  (dist/CompositeWingLab, dist/CompositeLab, dist/WingStructureLab), 3 file zip; bootloader biên dịch trên CI; version_info.txt là mẫu cho từng .exe.
 - Đã bỏ hai chương trình cũ composite_app.py, gui_ply.py. Gói PyInstaller lọc bớt dữ liệu matplotlib không dùng.
 - Chỉ Tsai-Hill; profile NACA 4 chữ số + profile cánh mẫu; phần mềm không dùng Octave.
 - Vùng 2 (1.75–3.75 m): mũ dầm trước trên 16(woven/4UD)+woven, dưới 13(woven/4UD)+woven (đã sửa cả file .m).

@@ -46,25 +46,37 @@ jobs:
         shell: pwsh
         run: |
           foreach ($exe in "CompositeWingLab", "CompositeLab", "WingStructureLab") {
-            $p = Start-Process -FilePath "dist\CompositeWingLab\$exe.exe" `
+            $p = Start-Process -FilePath "dist\$exe\$exe.exe" `
                   -ArgumentList "--selftest", "selftest_$exe.txt" -Wait -PassThru
             Get-Content "selftest_$exe.txt"
             if ($p.ExitCode -ne 0) { exit 1 }
           }
 
-      - name: Zip
+      - name: Zip (one zip per program)
         shell: pwsh
-        run: Compress-Archive -Path dist\CompositeWingLab -DestinationPath CompositeWingLab-windows.zip
+        run: |
+          foreach ($exe in "CompositeWingLab", "CompositeLab", "WingStructureLab") {
+            Compress-Archive -Path "dist\$exe" -DestinationPath "$exe-windows.zip"
+          }
 
       - uses: actions/upload-artifact@v4
         with:
           name: CompositeWingLab-windows
           path: CompositeWingLab-windows.zip
 
-      - name: Attach the zip to the release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CompositeLab-windows
+          path: CompositeLab-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WingStructureLab-windows
+          path: WingStructureLab-windows.zip
+
+      - name: Attach the zips to the release
         if: github.event_name == 'release'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" CompositeWingLab-windows.zip --clobber
-
+        run: gh release upload "${{ github.event.release.tag_name }}" CompositeWingLab-windows.zip CompositeLab-windows.zip WingStructureLab-windows.zip --clobber

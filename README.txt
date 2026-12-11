@@ -54,11 +54,11 @@ Ba chương trình mở cùng loại file project (.cwl); mỗi chương trình 
 
 Bộ cài Windows (không cần cài Python) - G5:
 - Mỗi lần đẩy code lên GitHub, workflow "Build Windows package" (.github/workflows)
-  chạy kiểm thử trên Windows, đóng gói và tạo file CompositeWingLab-windows.zip
-  (tải ở trang Actions › lần chạy › Artifacts). Tạo Release trên GitHub (Releases ›
-  Draft a new release › tag v1.0 › Publish) thì workflow tự gắn file zip vào Release.
-- Tự đóng gói trên máy Windows: packaging\build_windows.bat
-  -> dist\CompositeWingLab\CompositeWingLab.exe (sao chép cả thư mục CompositeWingLab)
+  chạy kiểm thử trên Windows, đóng gói và tạo 3 file zip độc lập: CompositeWingLab-windows.zip,
+  CompositeLab-windows.zip, WingStructureLab-windows.zip (tải ở trang Actions › lần chạy ›
+  Artifacts). Tạo Release trên GitHub thì workflow tự gắn 3 file zip vào Release.
+- Tự đóng gói trên máy Windows: packaging\build_windows.bat -> dist\CompositeWingLab,
+  dist\CompositeLab, dist\WingStructureLab: mỗi thư mục chạy riêng được (sao chép cả thư mục).
 - Kiểm tra một máy đã cài: CompositeWingLab.exe --selftest report.txt
   (hoặc python app.py --selftest) - chạy toàn bộ chuỗi tính với cánh mẫu, so với MATLAB.
 - Lỗi bất ngờ được ghi vào %USERPROFILE%\.composite_wing_lab\error.log, chương trình không tắt.
