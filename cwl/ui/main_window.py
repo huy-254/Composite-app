@@ -18,7 +18,8 @@ QUICK_GUIDE_STEPS = [
     (("full", "laminate"), "Create Ply and Create Laminate: create plies and laminates, press Calculate, press ⓘ "
                            "next to a result to see how it is computed."),
     (("full",), "(Create Ply and Create Laminate are for learning composites; the wing uses the sample layup.)"),
-    (("full", "wing"), "Wing Geometry: change span, chords, spar positions, airfoil and ribs; the planform redraws."),
+    (("full", "wing"), "Airfoil: preview an airfoil, or type the parameters of a NACA 4-digit, diamond or hexagon one; Choose this airfoil."),
+    (("full", "wing"), "Wing Geometry: change span, chords, spar positions and ribs; the planform and the airfoil redraw."),
     (("full", "wing"), "Structure Details › Section Analysis: ▶ Run gives the equivalent beam properties along the "
                        "span. Section Viewer shows the cross-section at any y."),
     (("full", "wing"), "Beam Model: Euler-Bernoulli, Timoshenko or both."),
@@ -95,6 +96,7 @@ class MainWindow:
         right.add(self.content, weight=1)
         self.explanation = ExplanationPanel(right, theme.mono_font(root))
         right.add(self.explanation, weight=0)
+        self.right_pane = right
         self.status = ttk.Label(root, text="Ready", style="Status.TLabel", anchor="w")
         self.status.pack(fill="x", side="bottom")
         ttk.Separator(root, orient="horizontal").pack(fill="x", side="bottom")
@@ -322,6 +324,12 @@ class MainWindow:
         self.panel = new
         self._panel_key = key
         new.pack(fill="both", expand=True)
+        shown = str(self.explanation) in self.right_pane.panes()
+        if getattr(new, "SHOW_EXPLANATION", True) != shown:      # some pages have no explanation
+            if shown:
+                self.right_pane.forget(self.explanation)
+            else:
+                self.right_pane.add(self.explanation, weight=0)
         new.on_shown()
         if getattr(new, "_deferred", None):
             self.root.after(15, new.run_deferred)

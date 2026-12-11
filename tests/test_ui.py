@@ -138,4 +138,4 @@ class EditionsTest(unittest.TestCase):
         self._run("laminate", "materials", ["geometry", "section", "solution", "sf"])
 
     def test_wing_structure_lab(self):
-        self._run("wing", "geometry", ["materials", "laminates"])
+        self._run("wing", "airfoil", ["materials", "laminates", "ribs"])

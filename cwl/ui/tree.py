@@ -22,9 +22,8 @@ from .widgets import AutoScrollbar
 FIXED_NODES = [
     ("materials", "", "Create Ply", "materials"),
     ("laminates", "", "Create Laminate", "laminates"),
+    ("airfoil", "", "Airfoil", "airfoil"),
     ("geometry", "", "Wing Geometry", "geometry"),
-    ("airfoil", "geometry", "Airfoil", "airfoil"),
-    ("ribs", "geometry", "Ribs", "ribs"),
     ("structure", "", "Structure Details", "structure"),
     ("section", "structure", "Section Analysis", "section"),
     ("viewer", "structure", "Section Viewer", "viewer"),
@@ -61,7 +60,7 @@ def node_statuses(project):
         geo = "ok"
     except wing.GeometryError:
         w, geo = None, "error"
-    for n in ("geometry", "airfoil", "ribs", "viewer"):
+    for n in ("geometry", "airfoil", "viewer"):
         out[n] = geo
     out["structure"] = out["section"] = solve(project.section_status()) if geo == "ok" else "error"
     try:

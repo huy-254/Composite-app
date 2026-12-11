@@ -21,17 +21,24 @@ class StructurePanel(Panel):
     def __init__(self, parent, app):
         super().__init__(parent, app, "Structure Details", scroll=True)
         ttk.Label(self.actions, text="Read-only · sample wing layup", style="Muted.TLabel").pack(side="left")
-        cols = ["comp"] + [f"z{i}" for i in range(3)]
+        try:
+            w = self.project.wing()
+        except wing.GeometryError:
+            w = None
+        names = w.zone_names() if w else wing.ZONE_NAMES
+        zones = w.zones() if w else wing.SAMPLE_ZONES
+        cols = ["comp"] + [f"z{i}" for i in range(len(names))]
         table = ttk.Treeview(self.body, columns=cols, show="headings", style="Table.Treeview",
                              height=len(wing.COMPONENTS) + 2)
         table.heading("comp", text="Component")
         table.column("comp", width=150, anchor="w")
-        for i, name in enumerate(wing.ZONE_NAMES):
+        for i, name in enumerate(names):
             table.heading(f"z{i}", text=name)
             table.column(f"z{i}", width=230, anchor="w")
+        base = wing.LAYOUTS[w.layout][2] if w else zones
         for comp in wing.COMPONENTS:
             cells = []
-            for z in wing.SAMPLE_ZONES:
+            for z, z0 in zip(zones, base):
                 if comp == "skin_reinf" and not z["reinf"]:
                     cells.append("—")
                     continue
@@ -40,13 +47,22 @@ class StructurePanel(Panel):
                     text += f"  ({z['d_reinf'][0] * 1000:g}/{z['d_reinf'][1] * 1000:g} mm strips)"
                 if comp.startswith("side_cap"):
                     text += f"   ({z['d_side'][0 if comp.endswith('1') else 1] * 1000:g} mm wide)"
+                if wing.describe_stack(z[comp]) != wing.describe_stack(z0[comp]):
+                    text += f"   (sample: {wing.describe_stack(z0[comp])})"
                 cells.append(text)
             table.insert("", "end", values=[wing.COMPONENT_LABELS[comp]] + cells)
         table.pack(fill="x")
         ttk.Label(self.body, text="W = woven ply, modelled as two UD plies at +45°/−45°   ·   UD = unidirectional "
                                   "ply at 0° (along the span)   ·   Fn = PVC foam core n mm thick   ·   spar cap "
                                   "width = spar web thickness", style="Muted.TLabel", wraplength=900).pack(
-            anchor="w", pady=(6, 12))
+            anchor="w", pady=(6, 0))
+        if any(z.get("fitted") for z in zones):
+            ttk.Label(self.body, text=f"The airfoil {w.airfoil} is too thin for the sample layup: the number of "
+                                      f"(woven + 4 UD) groups of the spar caps and the foam core of the skin are "
+                                      f"reduced so that the caps and skins fill at most {wing.FILL * 100:g} % of the "
+                                      f"section depth at each spar (layup type kept).",
+                      style="Warn.TLabel", wraplength=900).pack(anchor="w", pady=(6, 0))
+        ttk.Frame(self.body, height=12).pack()
 
         mats = ttk.LabelFrame(self.body, text="MATERIALS OF THE SAMPLE WING", padding=10)
         mats.pack(fill="x")
@@ -73,6 +89,12 @@ class StructurePanel(Panel):
 
 
 class SectionPanel(Panel):
+    def _zone_limits(self):
+        try:
+            return self.project.wing().zone_limits()
+        except wing.GeometryError:
+            return wing.ZONE_LIMITS
+
     def __init__(self, parent, app):
         super().__init__(parent, app, "Structure Details › Section Analysis")
         self.add_action("Compare with file…", self._compare)
@@ -170,7 +192,7 @@ class SectionPanel(Panel):
             for i, (key, label) in enumerate(keys):
                 scale = 100 if key.startswith("x_") else 1
                 ax.plot(y, [r[key] * scale for r in rows], color=COLORS[i], lw=1.6, label=label)
-            for lim in wing.ZONE_LIMITS:
+            for lim in self._zone_limits():
                 if lim < y[-1]:
                     ax.axvline(lim, color="#9CA3AF", lw=0.8, ls=":")
             ax.set_title(title, fontsize=10)
@@ -406,7 +428,7 @@ class ViewerPanel(Panel):
         if r is None or self.view is None:
             return
         w = self.wing
-        zone = wing.SAMPLE_ZONES[wing.zone_of(r["y"])]
+        zone = w.zones()[w.zone_index(r["y"])]
         s, ox, oz = self.view
         X = lambda x: ox + x * s
         Z = lambda z: oz - z * s
@@ -539,7 +561,7 @@ class ViewerPanel(Panel):
         c.create_rectangle(0, H - 22, W, H, fill=theme.PANEL_BG, outline="")
         c.create_text(10, H - 6, anchor="sw", fill=theme.MUTED, font=(theme.FAMILY, 8),
                       text=f"y = {r['y']:.3f} m  ·  chord {r['c'] * 1000:.0f} mm  ·  "
-                           f"{wing.ZONE_NAMES[wing.zone_of(r['y'])]}  ·  true scale  ·  "
+                           f"{w.zone_names()[w.zone_index(r['y'])]}  ·  true scale  ·  "
                            "mouse wheel: zoom, drag: pan, double-click: fit" +
                            ("  ·  q = shear flows for a torque T = 1 N·m" if self.show_q.get() else ""))
 

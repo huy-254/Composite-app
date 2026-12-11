@@ -395,13 +395,16 @@ class Project:
         prj = cls(d.get("name", "Untitled"))
         prj.plies = [Ply.from_dict(x) for x in d.get("plies", [])]
         prj.laminates = [Laminate.from_dict(x) for x in d.get("laminates", [])]
-        geometry = wing.default_geometry()
-        geometry.update(d.get("geometry", {}))
+        saved = d.get("geometry", {})
+        geometry = wing.default_geometry(saved.get("layout", "full"))
+        geometry.update(saved)
+        if "rib_units" not in saved:            # files of version 1.0: rib positions in mm
+            geometry["rib_units"] = "mm"
         prj.geometry = geometry
         settings = beam.default_beam_settings()
         settings.update(d.get("beam", {}))
         prj.beam = settings
-        loads = beam.default_loads()
+        loads = beam.default_loads(saved.get("layout", "full"))
         loads.update(d.get("loads", {}))
         prj.loads = loads
         return prj

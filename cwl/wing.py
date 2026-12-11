@@ -29,20 +29,117 @@ NACA5_REFLEX_LIST = ["NACA 22112", "NACA 23112", "NACA 24112"]
 # Joukowski airfoils: name -> (thickness, camber) as fractions of chord
 JOUKOWSKI = {"Joukowski 12 % thick": (0.12, 0.0), "Joukowski 12 % thick, 2 % camber": (0.12, 0.02),
              "Joukowski 15 % thick, 4 % camber": (0.15, 0.04)}
+# Sharp-edged symmetric profiles of missile control fins (thickness and wedge lengths in % chord)
+DIAMOND_LIST = ["Diamond 4 %", "Diamond 6 %", "Diamond 8 %", "Diamond 10 %"]
+HEXAGON_LIST = ["Hexagon 4 %, a = 20 %, b = 20 %", "Hexagon 6 %, a = 25 %, b = 25 %",
+                "Hexagon 8 %, a = 30 %, b = 30 %", "Hexagon 6 %, a = 30 %, b = 20 %"]
 # families shown in the airfoil list
 AIRFOIL_FAMILIES = [("Sample wing", ["Sample wing airfoil"]),
                     ("NACA 4-digit", NACA_LIST),
                     ("NACA 5-digit", NACA5_LIST),
                     ("NACA 5-digit, reflexed", NACA5_REFLEX_LIST),
-                    ("Joukowski", list(JOUKOWSKI))]
+                    ("Joukowski", list(JOUKOWSKI)),
+                    ("Diamond (double wedge)", DIAMOND_LIST),
+                    ("Hexagon (flat middle part)", HEXAGON_LIST)]
 AIRFOILS = [name for _, names in AIRFOIL_FAMILIES for name in names]
+# families whose airfoil can also be typed in: family -> kind of custom airfoil
+CUSTOM_FAMILIES = {"NACA 4-digit": "naca4", "Diamond (double wedge)": "diamond",
+                   "Hexagon (flat middle part)": "hexagon"}
+_NUM = r"(\d+(?:\.\d+)?)"
+
+
+def _fmt_pct(v):
+    return f"{v:g}"
+
+
+def diamond_name(t):
+    return f"Diamond {_fmt_pct(t)} %"
+
+
+def hexagon_name(t, a, b):
+    return f"Hexagon {_fmt_pct(t)} %, a = {_fmt_pct(a)} %, b = {_fmt_pct(b)} %"
+
+
+def parse_airfoil(name):
+    """(kind, params) of an airfoil name, or None. Parameters in % chord; raises ValueError for a
+    recognised name with impossible values."""
+    import re
+    name = (name or "").strip()
+    if name == SAMPLE_AIRFOIL:
+        return "sample", {}
+    if name in JOUKOWSKI:
+        return "joukowski", {}
+    if name in NACA5_LIST or name in NACA5_REFLEX_LIST:
+        return "naca5", {}
+    m = re.fullmatch(r"NACA (\d)(\d)(\d\d)", name)
+    if m:
+        cam, pos, t = (int(g) for g in m.groups())
+        if not 1 <= t <= 40:
+            raise ValueError("NACA 4-digit: the thickness (last two digits) must be 01 to 40 % chord")
+        if cam > 0 and pos == 0:
+            raise ValueError("NACA 4-digit: a cambered airfoil needs the camber position (second digit) 1 to 9")
+        if cam == 0 and pos != 0:
+            raise ValueError("NACA 4-digit: without camber the second digit must be 0")
+        return "naca4", {"m": cam, "p": pos, "t": t}
+    m = re.fullmatch(r"Diamond " + _NUM + r" %", name)
+    if m:
+        t = float(m.group(1))
+        if not 0.5 <= t <= 30:
+            raise ValueError("Diamond: t must be between 0.5 and 30 % chord")
+        return "diamond", {"t": t}
+    m = re.fullmatch(r"Hexagon " + _NUM + r" %, a = " + _NUM + r" %, b = " + _NUM + r" %", name)
+    if m:
+        t, a, b = (float(g) for g in m.groups())
+        if not 0.5 <= t <= 30:
+            raise ValueError("Hexagon: t must be between 0.5 and 30 % chord")
+        if a <= 0 or b <= 0:
+            raise ValueError("Hexagon: a and b must be greater than 0")
+        if a + b >= 100:
+            raise ValueError("Hexagon: a + b must be less than 100 % chord (flat middle part)")
+        return "hexagon", {"t": t, "a": a, "b": b}
+    return None
+
+
+def is_airfoil(name):
+    try:
+        return parse_airfoil(name) is not None
+    except ValueError:
+        return False
 
 
 def airfoil_family(name):
     for fam, names in AIRFOIL_FAMILIES:
         if name in names:
             return fam
+    kind = parse_airfoil(name) if is_airfoil(name) else None
+    kind = kind[0] if kind else ""
+    for fam, k in CUSTOM_FAMILIES.items():
+        if k == kind:
+            return fam
     return ""
+
+
+def polygon_corners(name):
+    """Corners (x, z_upper) of a sharp-edged symmetric profile (diamond, hexagon), else None."""
+    parsed = parse_airfoil(name) if is_airfoil(name) else None
+    if not parsed or parsed[0] not in ("diamond", "hexagon"):
+        return None
+    p = parsed[1]
+    h = p["t"] / 200
+    if parsed[0] == "diamond":
+        return [(0.0, 0.0), (0.5, h), (1.0, 0.0)]
+    return [(0.0, 0.0), (p["a"] / 100, h), (1 - p["b"] / 100, h), (1.0, 0.0)]
+
+
+def _polygon_points(corners, n=121):
+    """Upper and lower surfaces of a symmetric polygon profile, cosine spacing with the corners kept."""
+    xs = [(1 - math.cos(math.pi * i / (n - 1))) / 2 for i in range(n)]
+    for xc, _ in corners[1:-1]:
+        i = min(range(1, n - 1), key=lambda k: abs(xs[k] - xc))
+        xs[i] = xc
+    xs = sorted(set(xs))
+    up = [(x, _interp(corners, x)) for x in xs]
+    return up, [(x, -z) for x, z in up]
 
 
 def sample_airfoil():
@@ -180,7 +277,10 @@ def airfoil_points(name):
     if name == SAMPLE_AIRFOIL:
         return sample_airfoil()
     if name not in _AIRFOIL_CACHE:
-        if name in JOUKOWSKI:
+        corners = polygon_corners(name)
+        if corners:
+            _AIRFOIL_CACHE[name] = _polygon_points(corners)
+        elif name in JOUKOWSKI:
             _AIRFOIL_CACHE[name] = joukowski(name)
         elif len(name.replace("NACA", "").strip()) == 5:
             _AIRFOIL_CACHE[name] = naca5(name)
@@ -226,6 +326,10 @@ def smooth_airfoil(name, n=120):
     interpolation of the MATLAB code."""
     key = (name, n)
     if key in _SMOOTH_CACHE:
+        return _SMOOTH_CACHE[key]
+    corners = polygon_corners(name)
+    if corners:                                   # sharp edges: straight lines, no spline
+        _SMOOTH_CACHE[key] = _polygon_points(corners, n)
         return _SMOOTH_CACHE[key]
     up, lo = airfoil_points(name)
     pts = list(reversed(up)) + lo[1:] if abs(up[0][0] - lo[0][0]) < 1e-12 and abs(up[0][1] - lo[0][1]) < 1e-12 \
@@ -309,10 +413,21 @@ class GeometryError(ValueError):
     pass
 
 
-def default_geometry():
+def default_geometry(layout=None):
+    """Sample geometry. layout "tapered" (default in Wing Structure Lab): the tapered part of the sample
+    wing only (y > 1.75 m), clamped at its root, ribs in m."""
+    from . import edition
+    layout = layout or ("tapered" if edition().key == "wing" else "full")
     g = {key: value for key, _, _, value in GEOMETRY_FIELDS}
     g["airfoil"] = SAMPLE_AIRFOIL
-    g["ribs"] = [str(r) for r in SAMPLE_RIBS_MM]
+    g["layout"] = layout
+    if layout == "tapered":
+        cut = 1750
+        g.update(span=f"{8.0 - cut / 1000:g}", inner="0", clamp="0", rib_units="m",
+                 ribs=["0"] + [f"{(r - cut) / 1000:g}" for r in SAMPLE_RIBS_MM if r > cut])
+    else:
+        g["rib_units"] = "mm"
+        g["ribs"] = [str(r) for r in SAMPLE_RIBS_MM]
     return g
 
 
@@ -331,6 +446,22 @@ class Wing:
     airfoil: str
     ribs: list = field(default_factory=list)   # m, ascending
     ignored_ribs: int = 0                         # ribs beyond the tip (ignored)
+    layout: str = "full"                          # structural zones: "full" (3 zones) or "tapered" (2 zones)
+
+    def zone_names(self):
+        return LAYOUTS[self.layout][0]
+
+    def zone_limits(self):
+        return LAYOUTS[self.layout][1]
+
+    def zone_index(self, y):
+        return zone_of(abs(y), self.zone_limits())
+
+    def zones(self):
+        """Layups of the zones, with fewer plies where the airfoil is too thin for the sample layup."""
+        if getattr(self, "_zones", None) is None:
+            self._zones = fit_zones(self)
+        return self._zones
 
     def chord(self, y):
         y = abs(y)
@@ -389,14 +520,20 @@ def evaluate_geometry(g):
         raise GeometryError("Fuselage clamp position: must lie inside the half span")
     if v["span"] / v["dy"] > 5000:
         raise GeometryError("Spanwise step dy: too small (more than 5000 stations)")
-    if g.get("airfoil") not in AIRFOILS:
-        raise GeometryError("Airfoil: choose an airfoil")
+    try:
+        if parse_airfoil(g.get("airfoil")) is None:
+            raise GeometryError("Airfoil: choose an airfoil")
+    except ValueError as e:
+        raise GeometryError(f"Airfoil: {e}") from None
     ribs = []
+    units = g.get("rib_units", "mm")
+    scale = {"mm": 0.001, "m": 1.0, "%": v["span"] / 100}.get(units, 0.001)
     for i, text in enumerate(g.get("ribs", []), start=1):
         try:
-            ribs.append(eval_expr(text) / 1000.0)
+            ribs.append(eval_expr(text) * scale)
         except EXPR_ERRORS:
-            raise GeometryError(f"Rib {i}: enter a position in mm") from None
+            raise GeometryError(f"Rib {i}: enter a position in {'% of the half span' if units == '%' else units}") \
+                from None
     ribs = sorted(ribs)
     if ribs and ribs[0] < 0:
         raise GeometryError("Ribs: positions must not be negative")
@@ -406,9 +543,15 @@ def evaluate_geometry(g):
         raise GeometryError("Ribs: at least two ribs inside the half span are needed")
     if any(b - a <= 0 for a, b in zip(ribs, ribs[1:])):
         raise GeometryError("Ribs: two ribs have the same position")
+    layout = g.get("layout", "full")
+    if layout not in LAYOUTS:
+        layout = "full"
+    if layout == "tapered":
+        v["inner"] = 0.0
     w = Wing(v["span"], v["inner"], v["root"], v["tip"], v["le"], v["fs"] / 100, v["rs"] / 100, v["clamp"],
-             v["dy"], g["airfoil"], ribs)
+             v["dy"], g["airfoil"], ribs, layout=layout)
     w.ignored_ribs = len(outside)
+    w.zones()                       # raises GeometryError when the airfoil is too thin for the layup
     return w
 
 
@@ -457,6 +600,7 @@ def _zone(skin, reinf, spar1_core, cap1u, cap1l, cap2u, cap2l, side1_w, side2, s
         "side_cap_1": _stack(_woven(5)), "side_cap_2": _stack(_woven(side2)),
         "rib": _sandwich(_woven(2), rib_core),
         "reinf": reinf, "d_side": (side1_w, side2_w), "d_reinf": (0.050, 0.047) if reinf else (0.0, 0.0),
+        "k": {"cap_1_u": cap1u, "cap_1_l": cap1l, "cap_2_u": cap2u, "cap_2_l": cap2l},
     }
     z["skin_reinf"] = _stack(W + [0.0] * 3 + W) if reinf else skin
     return z
@@ -480,12 +624,77 @@ UD_AREAL_WEIGHT = 0.3       # kg/m2 of fiber per UD ply
 CORE = {"E": 70e6, "G": 26.923e6, "nu": 0.3, "rho": 60.0}
 
 
-def zone_of(y):
-    if y < ZONE_LIMITS[0]:
+def zone_of(y, limits=ZONE_LIMITS):
+    """Zone index of a station: y < first limit -> 0, then up to (and including) each next limit."""
+    if y < limits[0]:
         return 0
-    if y <= ZONE_LIMITS[1]:
-        return 1
-    return 2
+    for i, lim in enumerate(limits[1:], start=1):
+        if y <= lim:
+            return i
+    return len(limits)
+
+
+# Zone layouts: names, limits (m) and the sample zones used.  "tapered" = the tapered part of the
+# sample wing only (y > 1.75 m of the full wing), with its layups: zone 2 then the outer wing.
+TAPERED_LIMIT = 2.0
+LAYOUTS = {"full": (ZONE_NAMES, ZONE_LIMITS, SAMPLE_ZONES),
+           "tapered": ([f"Inner zone (y < {TAPERED_LIMIT:g} m)", f"Outer zone (y > {TAPERED_LIMIT:g} m)"],
+                       (TAPERED_LIMIT,), SAMPLE_ZONES[1:])}
+
+PLY_T = UD_AREAL_WEIGHT / UD_INPUTS["rho_f"] / UD_INPUTS["vf"]     # thickness of one UD ply (m)
+FILL = 0.8          # caps and skins may fill at most this fraction of the section depth at a spar
+MIN_CORE = 0.001    # thinnest foam core of a sandwich skin (m)
+
+
+def stack_thickness(comp):
+    return sum(1 for code, _ in comp["layers"] if code == 1) * PLY_T + comp["core"]
+
+
+def fit_zones(w):
+    """Sample layups of the wing's zones, thinned to fit the airfoil: in each zone, at the smallest chord,
+    the skins and the caps of each spar may fill at most FILL of the section depth at that spar.
+    The layup type is kept; only the number of (woven + 4 UD) groups of the caps and the foam core of
+    the skin are reduced (core first in proportion, then cap groups one by one)."""
+    import copy
+    names, limits, base = LAYOUTS[w.layout]
+    ends = [min(lim, w.span) for lim in limits] + [w.span]
+    depth = {}
+    for f, key in ((w.fs, 1), (w.rs, 2)):
+        zu, zl = surface_z(w.airfoil, f)
+        depth[key] = zu - zl
+    out = []
+    for z, y_end in zip(base, ends):
+        c = min(w.chord(y_end), w.chord(0.0))
+        z = copy.deepcopy(z)
+        skin_t = lambda: max(stack_thickness(z["skin"]), stack_thickness(z["skin_reinf"]))
+        need = lambda s: 2 * skin_t() + stack_thickness(z[f"cap_{s}_u"]) + stack_thickness(z[f"cap_{s}_l"])
+        room = {s: FILL * depth[s] * c for s in (1, 2)}
+        ratio = max(need(s) / room[s] for s in (1, 2))
+        if ratio <= 1.0:
+            out.append(z)
+            continue
+        z["fitted"] = True
+        if z["skin"]["core"] > 0:                    # foam core in proportion
+            z["skin"]["core"] = max(MIN_CORE, round(z["skin"]["core"] / ratio / 0.0005) * 0.0005)
+            if not z["reinf"]:
+                z["skin_reinf"] = z["skin"]
+        for _ in range(200):
+            bad = [s for s in (1, 2) if need(s) > room[s]]
+            if not bad:
+                break
+            s = bad[0]
+            keys = [f"cap_{s}_u", f"cap_{s}_l"]
+            k = max(keys, key=lambda key: z["k"][key])
+            if z["k"][k] > 0:
+                z["k"][k] -= 1
+                z[k] = _stack(_cap(z["k"][k]))
+            elif z["skin"]["core"] > MIN_CORE:
+                z["skin"]["core"] = MIN_CORE
+            else:
+                raise GeometryError(f"Airfoil {w.airfoil}: too thin for the skin and spar caps "
+                                    f"({names[len(out)]})")
+        out.append(z)
+    return out
 
 
 def describe_stack(comp):
@@ -541,8 +750,9 @@ def ud_ply():
 CORE_STRENGTHS = (1.5e6, 1.5e6, 1.5e6, 1.5e6, 0.93e6)   # XT XC YT YC S of the PVC foam (Pa), PVC_Foam.m
 
 
-def section_input(wing, ys=None, zones=SAMPLE_ZONES, mode=0, extra=None):
+def section_input(wing, ys=None, zones=None, mode=0, extra=None):
     """Text input for section_calc. extra: per-station load data for mode >= 1."""
+    zones = wing.zones() if zones is None else zones
     p, ud = ud_ply()
     up, lo = airfoil_points(wing.airfoil)
     ys = wing.stations() if ys is None else ys
@@ -562,7 +772,7 @@ def section_input(wing, ys=None, zones=SAMPLE_ZONES, mode=0, extra=None):
             lines.append(" ".join(repr(a) for _, a in layers))
     for i, y in enumerate(ys):
         c = wing.chord(y)
-        line = f"{y!r} {c!r} {wing.x_le(y)!r} {wing.rib_spacing(abs(y)) / c!r} {zone_of(abs(y)) + 1}"
+        line = f"{y!r} {c!r} {wing.x_le(y)!r} {wing.rib_spacing(abs(y)) / c!r} {wing.zone_index(y) + 1}"
         if extra is not None:
             line += " " + " ".join(repr(float(v)) for v in extra[i])
         lines.append(line)

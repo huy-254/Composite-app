@@ -26,9 +26,15 @@ def default_beam_settings():
     return {"theory": "both", "nmodes": "20"}
 
 
-def default_loads():
-    return {"points": [list(p) for p in SAMPLE_LOADS], "multiplier": "1/2*1.3*3.8", "front_share": "80",
-            "load_factor": "1"}
+def default_loads(layout=None):
+    """Sample loads. layout "tapered" (default in Wing Structure Lab): the loads on the tapered part of the
+    sample wing (y > 1.75 m), moved with it."""
+    from . import edition
+    layout = layout or ("tapered" if edition().key == "wing" else "full")
+    points = [list(p) for p in SAMPLE_LOADS]
+    if layout == "tapered":
+        points = [[f"{float(y) - 1.75:.6g}", f] for y, f in points if float(y) > 1.75]
+    return {"points": points, "multiplier": "1/2*1.3*3.8", "front_share": "80", "load_factor": "1"}
 
 
 class BeamError(ValueError):

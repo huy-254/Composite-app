@@ -1,14 +1,14 @@
 """Content panels, one per kind of tree node."""
 from .materials import MaterialsPanel, PlyPanel
 from .laminates import LaminatesPanel, LaminatePanel
-from .geometry import AirfoilPanel, GeometryPanel, RibsPanel
+from .geometry import AirfoilPanel, GeometryPanel
 from .planned import PlannedPanel
 from .solution import (BeamPanel, DeformationPanel, FrequenciesPanel, LoadsPanel, ModeShapesPanel,
                        SolutionPanel, StaticPanel)
 from .safety import PlyDetailPanel, SafetyFactorPanel
 from .structure import SectionPanel, StructurePanel, ViewerPanel
 
-SIMPLE = {"geometry": GeometryPanel, "airfoil": AirfoilPanel, "ribs": RibsPanel, "structure": StructurePanel,
+SIMPLE = {"geometry": GeometryPanel, "airfoil": AirfoilPanel, "structure": StructurePanel,
           "section": SectionPanel, "viewer": ViewerPanel, "beam": BeamPanel, "solution": SolutionPanel,
           "loads": LoadsPanel, "freq": FrequenciesPanel, "modes": ModeShapesPanel, "static": StaticPanel,
           "total": DeformationPanel, "sf": SafetyFactorPanel, "plydetail": PlyDetailPanel}

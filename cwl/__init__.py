@@ -15,7 +15,7 @@ APP_VERSION = "1.0"
 
 # Tree nodes of the two halves of the program
 LAMINATE_NODES = ("materials", "laminates")
-WING_NODES = ("geometry", "airfoil", "ribs", "structure", "section", "viewer", "beam", "solution", "loads", "modal",
+WING_NODES = ("airfoil", "geometry", "structure", "section", "viewer", "beam", "solution", "loads", "modal",
               "freq", "modes", "static", "total", "dir_x", "dir_y", "dir_z", "sf", "plydetail")
 
 
@@ -42,7 +42,7 @@ EDITIONS = {
     "laminate": Edition("laminate", "Composite Lab", "Plies and laminates — teaching edition", "CompositeLab",
                         LAMINATE_NODES, "materials", "Open sample plies and laminate"),
     "wing": Edition("wing", "Wing Structure Lab", "Wing structure analysis — teaching edition", "WingStructureLab",
-                    WING_NODES, "geometry", "Open sample wing"),
+                    WING_NODES, "airfoil", "Open sample wing"),
 }
 _current = EDITIONS["full"]
 
