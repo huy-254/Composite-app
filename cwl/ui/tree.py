@@ -42,12 +42,28 @@ FIXED_NODES = [
     ("plydetail", "sf", "Ply Detail", "plydetail"),
 ]
 STATIC_RESULTS = ("static", "total", "dir_x", "dir_y", "dir_z", "sf", "plydetail")
+# missile fin (WingStruct, plate model): replaces the wing nodes in a fin project
+FIN_NODES = [
+    ("airfoil", "", "Airfoil", "airfoil"),
+    ("fingeo", "", "Fin Geometry", "geometry"),
+    ("finlayup", "", "Fin Layup", "structure"),
+    ("plate", "", "Plate Model", "beam"),
+    ("solution", "", "Solution", "solution"),
+]
 
 
 def node_statuses(project):
     """Status mark of every node: 'ok', 'solve' or 'error'."""
     from .. import beam, wing
     solve = lambda s: "ok" if s == "ok" else "solve"
+    if project.is_fin:
+        from .. import fin
+        try:
+            project.fin()
+            geo = "ok"
+        except fin.FinError:
+            geo = "error"
+        return {"airfoil": geo, "fingeo": geo, "finlayup": geo, "plate": "solve", "solution": "solve"}
     out = {}
     for p in project.plies:
         out[f"ply:{p.id}"] = solve(p.status())
@@ -130,7 +146,7 @@ class ModelTree(ttk.Frame):
         self.nodes, self.order = {}, []
         from .. import edition
         ed = edition()
-        for node, parent, label, icon in FIXED_NODES:
+        for node, parent, label, icon in (FIN_NODES if project.is_fin else FIXED_NODES):
             if not ed.has(node):
                 continue
             self._add(node, parent, label, icon, bold=parent == "", is_open=was_open.get(node, True))

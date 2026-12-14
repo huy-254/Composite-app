@@ -47,10 +47,17 @@ class StartWindow(tk.Toplevel):
             anchor="w", pady=(2, 18))
         if edition().key == "wing":
             self._wing_types(left)
-        for text, choice, accent in ((edition().sample, ("sample",), True), ("New project", ("new",), False),
-                                     ("Open project…", ("open",), False)):
-            ttk.Button(left, text=text, width=26, style="Accent.TButton" if accent else "TButton",
-                       command=lambda c=choice: self._choose(c)).pack(anchor="w", pady=4)
+        layout = lambda: getattr(self, "layout", None)
+        buttons = []
+        for text, choice, accent in ((edition().sample, "sample", True), ("New project", "new", False),
+                                     ("Open project…", "open", False)):
+            b = ttk.Button(left, text=text, width=26, style="Accent.TButton" if accent else "TButton",
+                           command=lambda c=choice: self._choose((c, layout()) if c != "open" else (c,)))
+            b.pack(anchor="w", pady=4)
+            buttons.append(b)
+        if edition().key == "wing":
+            self.sample_btn, self.new_btn = buttons[0], buttons[1]
+            self._pick(self.layout)
         ttk.Label(left, text=f"Version {APP_VERSION}", style="Muted.TLabel").pack(anchor="w", pady=(18, 0))
 
         right = ttk.Frame(main)
@@ -71,24 +78,44 @@ class StartWindow(tk.Toplevel):
         self.grab_set()
 
     def _wing_types(self, parent):
-        """The two kinds of wing project; only the small UAV wing is available in this version."""
+        """The two kinds of wing project: click a card to choose; the buttons below open or create it."""
         from . import theme
         ttk.Label(parent, text="WING TYPE", style="Section.TLabel").pack(anchor="w", pady=(0, 6))
         row = ttk.Frame(parent)
         row.pack(anchor="w", pady=(0, 14))
-        for title, lines, on in (("Small UAV wing", "Beam model · span 2–4 m\nrectangular or tapered\nNACA, Joukowski",
-                                  True),
-                                 ("Missile fin", "Plate model · delta, trapezoid\ndiamond, hexagon\n"
-                                  "coming in a later version", False)):
-            card = tk.Frame(row, background=theme.ACCENT if on else "#E2E8F0", padx=2, pady=2)
+        self.layout = "uav"
+        self.cards = {}
+        for key, title, lines in (("uav", "Small UAV wing", "Beam model · span 2–4 m\nrectangular or tapered\n"
+                                                             "NACA, Joukowski"),
+                                  ("fin", "Missile fin", "Plate model · delta, trapezoid\nfoam core, woven skin\n"
+                                                         "diamond, hexagon")):
+            card = tk.Frame(row, padx=2, pady=2, cursor="hand2")
             card.pack(side="left", padx=(0, 10))
-            inner = tk.Frame(card, background="#EFF6FF" if on else "#F8FAFC", padx=12, pady=8)
+            inner = tk.Frame(card, padx=12, pady=8, cursor="hand2")
             inner.pack()
-            tk.Label(inner, text=("● " if on else "○ ") + title, background=inner["background"],
-                     foreground=theme.ACCENT_TEXT if on else "#94A3B8",
-                     font=(theme.FAMILY, 10, "bold")).pack(anchor="w")
-            tk.Label(inner, text=lines, background=inner["background"], justify="left",
-                     foreground=theme.TEXT if on else "#94A3B8", font=(theme.FAMILY, 9)).pack(anchor="w")
+            head = tk.Label(inner, text=title, font=(theme.FAMILY, 10, "bold"), cursor="hand2")
+            head.pack(anchor="w")
+            body = tk.Label(inner, text=lines, justify="left", font=(theme.FAMILY, 9), cursor="hand2")
+            body.pack(anchor="w")
+            for w in (card, inner, head, body):
+                w.bind("<Button-1>", lambda e, k=key: self._pick(k))
+            self.cards[key] = (card, inner, head, body, title)
+        self._pick("uav")
+
+    def _pick(self, key):
+        from . import theme
+        self.layout = key
+        for k, (card, inner, head, body, title) in self.cards.items():
+            on = k == key
+            bg = "#EFF6FF" if on else "#F8FAFC"
+            card.configure(background=theme.ACCENT if on else "#E2E8F0")
+            inner.configure(background=bg)
+            head.configure(background=bg, text=("● " if on else "○ ") + title,
+                           foreground=theme.ACCENT_TEXT if on else theme.MUTED)
+            body.configure(background=bg, foreground=theme.TEXT if on else theme.MUTED)
+        if hasattr(self, "sample_btn"):
+            self.sample_btn.configure(text="Open sample missile fin" if key == "fin" else edition().sample)
+            self.new_btn.configure(text="New missile fin" if key == "fin" else "New UAV wing")
 
     def _choose(self, choice):
         self.choice = choice

@@ -110,7 +110,10 @@ class MainWindow:
     def _build_menu(self):
         bar = tk.Menu(self.root)
         f = tk.Menu(bar, tearoff=0)
-        f.add_command(label="New project", accelerator="Ctrl+N", command=self.new)
+        f.add_command(label="New UAV wing" if edition().key == "wing" else "New project", accelerator="Ctrl+N",
+                      command=self.new)
+        if edition().key == "wing":
+            f.add_command(label="New missile fin", command=lambda: self.new("fin"))
         f.add_command(label="Open project…", accelerator="Ctrl+O", command=self.open)
         f.add_command(label=edition().sample, command=self.open_sample)
         f.add_separator()
@@ -160,8 +163,11 @@ class MainWindow:
         win = StartWindow(self.root)
         self.root.wait_window(win)
         kind = win.choice[0]
+        layout = win.choice[1] if kind in ("sample", "new") and len(win.choice) > 1 else None
         if kind == "sample":
-            self.open_sample()
+            self.open_sample(layout)
+        elif kind == "new" and layout:
+            self.new(layout)
         elif kind == "open":
             self.open()
         elif kind == "recent":
@@ -200,13 +206,17 @@ class MainWindow:
             return self.save()
         return True
 
-    def new(self):
+    def new(self, layout=None):
         if self._confirm_discard():
-            self._set_project(model.Project())
-            self.set_status("New project.")
+            self._set_project(model.new_project(layout))
+            self.set_status("New missile fin." if layout == "fin" else "New project.")
 
-    def open_sample(self):
+    def open_sample(self, layout=None):
         if not self._confirm_discard():
+            return
+        if layout == "fin":
+            self._set_project(model.sample_project("fin"))
+            self.set_status("Sample missile fin loaded (foam core, woven carbon skin).")
             return
         try:
             prj = model.sample_project()

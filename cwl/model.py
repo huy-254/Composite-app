@@ -313,6 +313,15 @@ class Project:
         """Evaluated wing geometry; raises wing.GeometryError."""
         return wing.evaluate_geometry(self.geometry)
 
+    @property
+    def is_fin(self):
+        return self.geometry.get("layout") == "fin"
+
+    def fin(self):
+        """Evaluated missile fin; raises fin.FinError."""
+        from . import fin
+        return fin.evaluate_fin(self.geometry)
+
     def section_status(self):
         if self.section is None:
             return "not calculated"
@@ -428,11 +437,24 @@ class Project:
         return prj
 
 
-def sample_project():
+def new_project(layout=None, name="Untitled"):
+    """Empty project; layout "fin" (WingStruct): a missile fin with its sample geometry and layup."""
+    prj = Project(name)
+    if layout:
+        prj.geometry = wing.default_geometry(layout)
+        prj.loads = beam.default_loads(layout)
+    return prj
+
+
+def sample_project(layout=None):
     """The sample wing materials: AS4/3501-6 UD ply, woven ply, PVC foam and a zone-1 skin laminate.
 
     Values from material_2D.m / PVC_Foam.m (Daniel & Ishai Table A.3; ANSYS foam data).
     """
+    if layout == "fin":
+        prj = new_project("fin", "sample_fin")
+        prj.dirty = False
+        return prj
     prj = Project("sample_wing")
     ud = prj.add_ply(Ply("UD AS4/3501-6", "fiber_matrix", thickness="300/(1810*0.63)", inputs={
         "E1f": "235", "E2f": "15", "G12f": "27", "nju12_f": "0.2", "sLf_tens": "3700", "rho_f": "1810",

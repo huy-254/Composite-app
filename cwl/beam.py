@@ -40,6 +40,8 @@ def default_loads(layout=None):
     lift distribution). "tapered": the loads on the tapered part of the sample wing (y > 1.75 m)."""
     from . import edition
     layout = layout or ("uav" if edition().key == "wing" else "full")
+    if layout == "fin":
+        return {"mode": "fin"}          # missile fin: loads of the plate model (later stage)
     if layout == "uav":
         d = {key: value for key, _, _, value in FLIGHT_FIELDS}
         d.update(mode="flight", dist="elliptic")

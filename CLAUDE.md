@@ -8,7 +8,7 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - G1–G5 xong, trên nhánh `claude/tender-cannon-vx8vi3` (chưa gộp vào `main`, chưa có pull request).
 - GitHub Actions `.github/workflows/build-windows.yml` build bộ cài Windows mỗi lần push
   (3 artifact `AeroCompStudio-windows`, `LamiCalc-windows`, `WingStruct-windows`); publish một Release trên GitHub → workflow gắn file zip vào Release. Phiên Claude không tạo được Release (bị chặn), người dùng tự tạo trên web.
-- Kiểm thử: `python -m unittest discover tests` (54 test; `tests/test_ui.py` mở mọi trang, tự bỏ qua khi không có
+- Kiểm thử: `python -m unittest discover tests` (61 test; `tests/test_ui.py` mở mọi trang, tự bỏ qua khi không có
   màn hình, chạy được với `xvfb-run` trên Linux và chạy trên Windows CI). Selftest: `python app.py --selftest`.
 - 02/12/2026: đợt cải tiến giao diện theo phản hồi chạy thử (ẩn cửa sổ console khi gọi Fortran, Section Viewer
   vẽ đúng hình học + chọn vị trí trên hình chiếu bằng, cánh 3D có profile thật/đúng tỷ lệ, X/Y/Z Deformation,
@@ -23,7 +23,13 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
   Tải bay (`beam.FLIGHT_FIELDS`): m, n, SF, phân bố elip/đều, lực đặt ở 1/4 dây. Profile diamond/hexagon ẩn với UAV.
   `SectionView` (structure.py) vẽ mặt cắt đúng tỷ lệ, dùng chung cho Section Viewer và Structure Details UAV.
   Cánh tên lửa (mô hình tấm, lõi foam + vỏ woven ±45°, chỉ nhập số lớp woven, ngàm dọc dây gốc, tải nhập tay,
-  flutter để sau): bước 2–4 chưa làm. AeroComp Studio giữ nguyên cánh MATLAB.
+  flutter để sau). AeroComp Studio giữ nguyên cánh MATLAB.
+- Bước 2 (cánh tên lửa): `cwl/fin.py` (Fin, evaluate_fin: delta / clipped delta / trapezoid, kích thước mm, vải
+  woven 0.25 mm/lớp 1610 kg/m³, foam PVC 60 kg/m³, lõi = dày profile − 2 lớp vỏ, kiểm tra 2 vỏ ≤ 80 % dày gốc),
+  layout "fin" (`Project.is_fin`, `fin()`, `model.new_project("fin")`, `sample_project("fin")`), cây FIN_NODES
+  (Airfoil, Fin Geometry, Fin Layup, Plate Model, Solution), trang `cwl/ui/panels/fin.py`; Plate Model và
+  Solution là PlannedPanel. Màn hình khởi động WingStruct chọn loại cánh bằng thẻ. Bước 3 (FEM tấm Mindlin
+  Fortran, đối chiếu Leissa) và bước 4 (tải, kết quả, SF) chưa làm.
 
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
 - Kết cấu cánh cố định theo `cross_section_analysis_CW.m` / `main_CW.m` (3 vùng, chỉ xem).

@@ -16,7 +16,8 @@ APP_VERSION = "1.0"
 # Tree nodes of the two halves of the program
 LAMINATE_NODES = ("materials", "laminates")
 WING_NODES = ("airfoil", "geometry", "structure", "section", "viewer", "beam", "solution", "loads", "modal",
-              "freq", "modes", "static", "total", "dir_x", "dir_y", "dir_z", "sf", "plydetail")
+              "freq", "modes", "static", "total", "dir_x", "dir_y", "dir_z", "sf", "plydetail",
+              "fingeo", "finlayup", "plate")   # the last three: missile fin (plate model)
 
 
 @dataclass(frozen=True)

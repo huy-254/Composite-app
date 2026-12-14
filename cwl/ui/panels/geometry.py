@@ -341,9 +341,11 @@ class AirfoilPanel(Panel):
         self.list.tag_configure("current", foreground="#1D4ED8", font=(theme.FAMILY, 10, "bold"))
         self.list.tag_configure("custom", foreground=theme.ACCENT)
         uav = self.project.geometry.get("layout") == "uav"
+        is_fin = self.project.is_fin
         for fam, names in wing.AIRFOIL_FAMILIES:
-            if uav and wing.CUSTOM_FAMILIES.get(fam) in ("diamond", "hexagon"):
-                continue                      # missile-fin profiles: not for a UAV wing
+            sharp = wing.CUSTOM_FAMILIES.get(fam) in ("diamond", "hexagon")
+            if uav and sharp or is_fin and not sharp:
+                continue                      # UAV wing: rounded airfoils only; missile fin: sharp ones only
             fid = "fam:" + fam
             self.list.insert("", "end", iid=fid, text=fam, open=True, tags=("family",))
             for name in names:
@@ -520,7 +522,10 @@ class AirfoilPanel(Panel):
         self.app.refresh_marks()
         self._mark_current()
         self._update_state()
-        self.app.set_status(f"Wing airfoil: {self.current}. Run the section analysis again to update the results.")
+        if self.project.is_fin:
+            self.app.set_status(f"Fin airfoil: {self.current}.")
+        else:
+            self.app.set_status(f"Wing airfoil: {self.current}. Run the section analysis again to update the results.")
 
     def _draw(self):
         c = self.canvas

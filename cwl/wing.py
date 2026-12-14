@@ -418,6 +418,9 @@ def default_geometry(layout=None):
     "tapered" (older WingStruct files): the tapered part of the sample wing only (y > 1.75 m)."""
     from . import edition
     layout = layout or ("uav" if edition().key == "wing" else "full")
+    if layout == "fin":
+        from . import fin
+        return fin.default_geometry()
     if layout == "uav":
         g = {key: value for key, _, _, value in UAV_GEOMETRY_FIELDS}
         g.update({key: value for key, _, _, value, *_ in UAV_STRUCTURE_FIELDS})
@@ -515,6 +518,8 @@ def evaluate_geometry(g):
     """Wing from the texts of the geometry form. Raises GeometryError naming the field."""
     if g.get("layout") == "uav":
         return evaluate_uav(g)
+    if g.get("layout") == "fin":
+        raise GeometryError("This project is a missile fin (plate model), not a beam wing")
     v = {}
     labels = {k: lab for k, lab, _, _ in GEOMETRY_FIELDS}
     for key, label, _, _ in GEOMETRY_FIELDS:
