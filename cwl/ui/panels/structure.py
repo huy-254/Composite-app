@@ -275,128 +275,57 @@ def compare_blocks(rows, path):
             ("table", ["column", "max diff", "at y (m)", "this program", "file"], out)]
 
 
-class ViewerPanel(Panel):
-    """Cross-section at one span position, drawn to scale from the section geometry of the
-    analysis: smooth airfoil, skin of true thickness, spar caps and side caps following the
-    inner skin surface, sandwich spar webs. Drag the red line on the planform to move the section;
-    zoom the section with the mouse wheel, pan by dragging, double-click to fit."""
+class SectionView(tk.Canvas):
+    """Cross-section drawn to scale from the section geometry of the analysis: smooth airfoil, skin of
+    true thickness (faces and foam core), spar caps and side caps following the inner skin surface,
+    sandwich spar webs (woven faces and foam core drawn separately). Mouse wheel: zoom, drag: pan,
+    double-click: fit. caption(r, w) gives the text at the bottom; show_q() whether to show shear flows."""
 
     SKIN, SKIN_CORE, CAP, SIDE = "#4B5563", "#D6D3D1", "#1D4ED8", "#60A5FA"
     FACE, FOAM, REINF = "#14B8A6", "#FDBA74", "#7C3AED"      # web (woven faces), foam core, skin reinforcement
 
-    def __init__(self, parent, app):
-        super().__init__(parent, app, "Structure Details › Section Viewer")
-        try:
-            self.wing = self.project.wing()
-            span = self.wing.span
-        except wing.GeometryError:
-            self.wing, span = None, 8.0
-        self.y = 1.2 if span > 1.2 else 0.0
-        # planform with the movable section line
-        top = ttk.Frame(self.body)
-        top.pack(fill="x")
-        bar = ttk.Frame(top)
-        bar.pack(fill="x", pady=(0, 2))
-        ttk.Label(bar, text="Drag the red line to move the section.   Span position y (m)").pack(side="left")
-        self.y_text = tk.StringVar()
-        e = ttk.Entry(bar, textvariable=self.y_text, width=8, justify="right")
-        e.pack(side="left", padx=6)
-        e.bind("<Return>", lambda ev: self._typed())
-        self.show_q = tk.BooleanVar(value=True)
-        ttk.Checkbutton(bar, text="Shear flow for a unit torque", variable=self.show_q,
-                        command=self._draw).pack(side="left", padx=16)
-        self.plan = tk.Canvas(top, background=theme.PANEL_BG, highlightthickness=0, height=150, cursor="sb_h_double_arrow")
-        self.plan.pack(fill="x")
-        self.plan.bind("<Configure>", lambda e: self._draw_plan())
-        self.plan.bind("<Button-1>", self._drag_plan)
-        self.plan.bind("<B1-Motion>", self._drag_plan)
-        # section drawing and the centres
-        main = ttk.Frame(self.body)
-        main.pack(fill="both", expand=True, pady=(8, 0))
-        self.canvas = tk.Canvas(main, background=theme.PANEL_BG, highlightthickness=0, height=330)
-        self.canvas.pack(side="left", fill="both", expand=True)
-        self.canvas.bind("<Configure>", lambda e: self._fit())
-        self.canvas.bind("<MouseWheel>", lambda e: self._zoom(e.x, e.y, 1.2 if e.delta > 0 else 1 / 1.2))
-        self.canvas.bind("<Button-4>", lambda e: self._zoom(e.x, e.y, 1.2))
-        self.canvas.bind("<Button-5>", lambda e: self._zoom(e.x, e.y, 1 / 1.2))
-        self.canvas.bind("<ButtonPress-1>", self._pan_start)
-        self.canvas.bind("<B1-Motion>", self._pan_move)
-        self.canvas.bind("<Double-Button-1>", lambda e: self._fit())
-        self.info = ttk.LabelFrame(main, text="AT THIS SECTION", padding=10)
-        self.info.pack(side="left", fill="y", padx=(12, 0))
-        self.info_vars = {}
-        for key, label in (("E", "Shear centre E"), ("C", "Centre of mass C")):
-            ttk.Label(self.info, text=label, style="Muted.TLabel").pack(anchor="w")
-            v = tk.StringVar(value="—")
-            ttk.Label(self.info, textvariable=v, style="Value.TLabel", justify="left").pack(anchor="w", pady=(0, 10))
-            self.info_vars[key] = v
-        ttk.Label(self.info, text="x from the leading edge,\nz from the chord line", style="Muted.TLabel",
-                  justify="left").pack(anchor="w", pady=(6, 0))
-        self.row = None
-        self._job = None
+    def __init__(self, parent, height=330, caption=None, show_q=lambda: False, centres=True):
+        super().__init__(parent, background=theme.PANEL_BG, highlightthickness=0, height=height)
+        self.caption, self.show_q, self.centres = caption, show_q, centres
+        self.row = self.wing = None
         self.view = None            # (scale px/chord, x0, z0) of the section drawing
-        self._compute()
+        self.bind("<Configure>", lambda e: self._fit())
+        self.bind("<MouseWheel>", lambda e: self._zoom(e.x, e.y, 1.2 if e.delta > 0 else 1 / 1.2))
+        self.bind("<Button-4>", lambda e: self._zoom(e.x, e.y, 1.2))
+        self.bind("<Button-5>", lambda e: self._zoom(e.x, e.y, 1 / 1.2))
+        self.bind("<ButtonPress-1>", self._pan_start)
+        self.bind("<B1-Motion>", self._pan_move)
+        self.bind("<Double-Button-1>", lambda e: self._fit())
 
-    # ------------------------------------------------------------ planform
-    def _draw_plan(self):
-        if self.wing is None:
-            return
-        from .geometry import draw_planform
-        X, Y, lead = draw_planform(self.plan, self.wing, legend=False)
-        self._plan_X = X
-        w, y = self.wing, self.y
-        x = X(y)
-        self.plan.create_line(x, Y(lead(y)) - 6, x, Y(lead(y) + w.chord(y)) + 6, fill="#DC2626", width=3)
-        self.plan.create_text(x + 6, Y(lead(y) + w.chord(y)) + 6, text=f"y = {y:.3f} m", fill="#B91C1C",
-                              anchor="nw", font=(theme.FAMILY, 9, "bold"))
-
-    def _drag_plan(self, event):
-        if self.wing is None or not hasattr(self, "_plan_X"):
-            return
-        k = self._plan_X(1.0) - self._plan_X(0.0)
-        y = min(max((event.x - self._plan_X(0.0)) / k, 0.0), self.wing.span)
-        self.y = round(y / 0.005) * 0.005
-        self.y_text.set(f"{self.y:.3f}")
-        self._draw_plan()
-        if self._job:
-            self.after_cancel(self._job)
-        self._job = self.after(40, self._compute)
-
-    def _typed(self):
-        try:
-            self.y = float(self.y_text.get())
-        except ValueError:
-            return
-        self._compute()
-
-    def _compute(self):
-        self._job = None
-        try:
-            w = self.project.wing()
-            self.y = min(max(self.y, 0.0), w.span)
-            self.row = wing.section_analysis(w, [self.y])[0]
-            self.wing = w
-        except (wing.GeometryError, solvers.SolverError) as e:
-            self.row = None
-            self.canvas.delete("all")
-            self.canvas.create_text(20, 20, anchor="nw", text=str(e), fill=theme.ERROR)
-            return
-        self.y_text.set(f"{self.y:.3f}")
-        self._draw_plan()
-        r = self.row
-        c = r["c"] * 1000
-        for key in ("E", "C"):
-            x, z = r[f"x_{key}"], r[f"z_{key}"]
-            self.info_vars[key].set(f"x = {x * 100:.2f} % c  ({x * c:.1f} mm)\nz = {z * 100:.2f} % c  ({z * c:.1f} mm)")
+    def set(self, w, r):
+        """Show the section row r of wing w (keeps the zoom once fitted)."""
+        self.wing, self.row = w, r
         if self.view is None:
             self._fit()
         else:
             self._draw()
-        self.explain(section_explanation("GJ" if self.show_q.get() else "x_E", r))
+
+    def error(self, text):
+        self.row = None
+        self.delete("all")
+        self.create_text(20, 40, anchor="nw", text=text, fill=theme.ERROR, width=max(self.winfo_width() - 40, 200))
+
+    def redraw(self):
+        self._draw()
+
+    def focus_on(self, x, width):
+        """Zoom on the chord position x (fraction of the chord), showing a chordwise width."""
+        if self.row is None:
+            return
+        W, H = max(self.winfo_width(), 400), max(self.winfo_height(), 200)
+        zu, zl = wing.surface_z(self.wing.airfoil, x)
+        s = min(W / width, (H - 70) / max(zu - zl, 1e-6))
+        self.view = (s, W / 2 - x * s, H / 2 + (zu + zl) / 2 * s)
+        self._draw()
 
     # ------------------------------------------------------------ zoom and pan of the section
     def _fit(self):
-        W, H = max(self.canvas.winfo_width(), 400), max(self.canvas.winfo_height(), 200)
+        W, H = max(self.winfo_width(), 400), max(self.winfo_height(), 200)
         s = (W - 60) / 1.0
         self.view = (s, 30.0, H / 2 + 10)
         self._draw()
@@ -422,7 +351,7 @@ class ViewerPanel(Panel):
 
     # ------------------------------------------------------------ section drawing
     def _draw(self):
-        c = self.canvas
+        c = self
         c.delete("all")
         r = self.row
         if r is None or self.view is None:
@@ -527,6 +456,9 @@ class ViewerPanel(Panel):
                 c.create_polygon(*flat(band(surf, x0, x1, t_skin, side)), fill=self.SIDE, outline=self.CAP)
         # outline of the airfoil on top
         c.create_line(*flat(contour), fill="#111827", width=1)
+        if not self.centres:
+            self._legend(zone, r, w)
+            return
         # neutral axis and centres
         c.create_line(X(0) - 10, Z(r["z_E"]), X(1) + 10, Z(r["z_E"]), fill="#6B7280", dash=(5, 4))
         c.create_text(X(1) + 8, Z(r["z_E"]) - 8, text="neutral axis", anchor="e", fill=theme.MUTED,
@@ -543,15 +475,19 @@ class ViewerPanel(Panel):
         zlow = min(z for _, z in lo)
         for i, (a, b) in enumerate(cells_x, start=1):
             label = f"cell {i}"
-            if self.show_q.get():
+            if self.show_q():
                 label += f"\nq{i} = {r[f'q{i}']:.4g} N/m"
             c.create_text(X((a + b) / 2), Z(zlow) + 26, text=label, fill=theme.TEXT, font=(theme.FAMILY, 9),
                           justify="center")
-        # legend and caption (fixed on the canvas)
+        self._legend(zone, r, w)
+
+    def _legend(self, zone, r, w):
+        """Legend at the top and caption at the bottom (fixed on the canvas)."""
+        c = self
         W, H = max(c.winfo_width(), 400), max(c.winfo_height(), 200)
-        legend = [("skin", self.SKIN), ("skin core", self.SKIN_CORE), ("web", self.FACE),
-                  ("foam core", self.FOAM), ("spar caps", self.CAP), ("side caps", self.SIDE)] + \
-                 ([("skin reinforcement", self.REINF)] if zone["reinf"] else [])
+        legend = [("skin", self.SKIN)] + ([("skin core", self.SKIN_CORE)] if zone["skin"]["core"] > 0 else []) + \
+                 [("web (woven)", self.FACE), ("web foam core", self.FOAM), ("spar caps", self.CAP),
+                  ("side caps", self.SIDE)] + ([("skin reinforcement", self.REINF)] if zone["reinf"] else [])
         c.create_rectangle(0, 0, W, 28, fill=theme.PANEL_BG, outline="")
         x = 10
         for text, color in legend:
@@ -559,11 +495,118 @@ class ViewerPanel(Panel):
             item = c.create_text(x + 16, 16, text=text, anchor="w", fill=theme.TEXT, font=(theme.FAMILY, 9))
             x = c.bbox(item)[2] + 14
         c.create_rectangle(0, H - 22, W, H, fill=theme.PANEL_BG, outline="")
+        text = self.caption(r, w) if self.caption else f"chord {r['c'] * 1000:.0f} mm  ·  true scale"
         c.create_text(10, H - 6, anchor="sw", fill=theme.MUTED, font=(theme.FAMILY, 8),
-                      text=f"y = {r['y']:.3f} m  ·  chord {r['c'] * 1000:.0f} mm  ·  "
-                           f"{w.zone_names()[w.zone_index(r['y'])]}  ·  true scale  ·  "
-                           "mouse wheel: zoom, drag: pan, double-click: fit" +
-                           ("  ·  q = shear flows for a torque T = 1 N·m" if self.show_q.get() else ""))
+                      text=text + "  ·  mouse wheel: zoom, drag: pan, double-click: fit")
+
+
+class ViewerPanel(Panel):
+    """Cross-section at one span position, drawn to scale from the section geometry of the
+    analysis: smooth airfoil, skin of true thickness, spar caps and side caps following the
+    inner skin surface, sandwich spar webs. Drag the red line on the planform to move the section;
+    zoom the section with the mouse wheel, pan by dragging, double-click to fit."""
+
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Structure Details › Section Viewer")
+        try:
+            self.wing = self.project.wing()
+            span = self.wing.span
+        except wing.GeometryError:
+            self.wing, span = None, 8.0
+        self.y = 1.2 if span > 1.2 else 0.0
+        # planform with the movable section line
+        top = ttk.Frame(self.body)
+        top.pack(fill="x")
+        bar = ttk.Frame(top)
+        bar.pack(fill="x", pady=(0, 2))
+        ttk.Label(bar, text="Drag the red line to move the section.   Span position y (m)").pack(side="left")
+        self.y_text = tk.StringVar()
+        e = ttk.Entry(bar, textvariable=self.y_text, width=8, justify="right")
+        e.pack(side="left", padx=6)
+        e.bind("<Return>", lambda ev: self._typed())
+        self.show_q = tk.BooleanVar(value=True)
+        ttk.Checkbutton(bar, text="Shear flow for a unit torque", variable=self.show_q,
+                        command=lambda: self.canvas.redraw()).pack(side="left", padx=16)
+        self.plan = tk.Canvas(top, background=theme.PANEL_BG, highlightthickness=0, height=150, cursor="sb_h_double_arrow")
+        self.plan.pack(fill="x")
+        self.plan.bind("<Configure>", lambda e: self._draw_plan())
+        self.plan.bind("<Button-1>", self._drag_plan)
+        self.plan.bind("<B1-Motion>", self._drag_plan)
+        # section drawing and the centres
+        main = ttk.Frame(self.body)
+        main.pack(fill="both", expand=True, pady=(8, 0))
+        self.canvas = SectionView(main, height=330, caption=self._caption, show_q=self.show_q.get)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.info = ttk.LabelFrame(main, text="AT THIS SECTION", padding=10)
+        self.info.pack(side="left", fill="y", padx=(12, 0))
+        self.info_vars = {}
+        for key, label in (("E", "Shear centre E"), ("C", "Centre of mass C")):
+            ttk.Label(self.info, text=label, style="Muted.TLabel").pack(anchor="w")
+            v = tk.StringVar(value="—")
+            ttk.Label(self.info, textvariable=v, style="Value.TLabel", justify="left").pack(anchor="w", pady=(0, 10))
+            self.info_vars[key] = v
+        ttk.Label(self.info, text="x from the leading edge,\nz from the chord line", style="Muted.TLabel",
+                  justify="left").pack(anchor="w", pady=(6, 0))
+        self.row = None
+        self._job = None
+        self._compute()
+
+    # ------------------------------------------------------------ planform
+    def _draw_plan(self):
+        if self.wing is None:
+            return
+        from .geometry import draw_planform
+        X, Y, lead = draw_planform(self.plan, self.wing, legend=False)
+        self._plan_X = X
+        w, y = self.wing, self.y
+        x = X(y)
+        self.plan.create_line(x, Y(lead(y)) - 6, x, Y(lead(y) + w.chord(y)) + 6, fill="#DC2626", width=3)
+        self.plan.create_text(x + 6, Y(lead(y) + w.chord(y)) + 6, text=f"y = {y:.3f} m", fill="#B91C1C",
+                              anchor="nw", font=(theme.FAMILY, 9, "bold"))
+
+    def _drag_plan(self, event):
+        if self.wing is None or not hasattr(self, "_plan_X"):
+            return
+        k = self._plan_X(1.0) - self._plan_X(0.0)
+        y = min(max((event.x - self._plan_X(0.0)) / k, 0.0), self.wing.span)
+        self.y = round(y / 0.005) * 0.005
+        self.y_text.set(f"{self.y:.3f}")
+        self._draw_plan()
+        if self._job:
+            self.after_cancel(self._job)
+        self._job = self.after(40, self._compute)
+
+    def _typed(self):
+        try:
+            self.y = float(self.y_text.get())
+        except ValueError:
+            return
+        self._compute()
+
+    def _compute(self):
+        self._job = None
+        try:
+            w = self.project.wing()
+            self.y = min(max(self.y, 0.0), w.span)
+            self.row = wing.section_analysis(w, [self.y])[0]
+            self.wing = w
+        except (wing.GeometryError, solvers.SolverError) as e:
+            self.row = None
+            self.canvas.error(str(e))
+            return
+        self.y_text.set(f"{self.y:.3f}")
+        self._draw_plan()
+        r = self.row
+        c = r["c"] * 1000
+        for key in ("E", "C"):
+            x, z = r[f"x_{key}"], r[f"z_{key}"]
+            self.info_vars[key].set(f"x = {x * 100:.2f} % c  ({x * c:.1f} mm)\nz = {z * 100:.2f} % c  ({z * c:.1f} mm)")
+        self.canvas.set(self.wing, r)
+        self.explain(section_explanation("GJ" if self.show_q.get() else "x_E", r))
+
+    def _caption(self, r, w):
+        return (f"y = {r['y']:.3f} m  ·  chord {r['c'] * 1000:.0f} mm  ·  {w.zone_names()[w.zone_index(r['y'])]}"
+                f"  ·  true scale" + ("  ·  q = shear flows for a torque T = 1 N·m" if self.show_q.get() else ""))
 
     def default_explanation(self):
         return None

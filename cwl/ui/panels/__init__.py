@@ -7,11 +7,13 @@ from .solution import (BeamPanel, DeformationPanel, FrequenciesPanel, LoadsPanel
                        SolutionPanel, StaticPanel)
 from .safety import PlyDetailPanel, SafetyFactorPanel
 from .structure import SectionPanel, StructurePanel, ViewerPanel
+from .uav import UavGeometryPanel, UavLoadsPanel, UavStructurePanel
 
 SIMPLE = {"geometry": GeometryPanel, "airfoil": AirfoilPanel, "structure": StructurePanel,
           "section": SectionPanel, "viewer": ViewerPanel, "beam": BeamPanel, "solution": SolutionPanel,
           "loads": LoadsPanel, "freq": FrequenciesPanel, "modes": ModeShapesPanel, "static": StaticPanel,
           "total": DeformationPanel, "sf": SafetyFactorPanel, "plydetail": PlyDetailPanel}
+UAV = {"geometry": UavGeometryPanel, "structure": UavStructurePanel, "loads": UavLoadsPanel}   # small UAV wing
 
 
 def panel_for(node, parent, app):
@@ -32,6 +34,8 @@ def panel_for(node, parent, app):
         return FrequenciesPanel(parent, app, "Solution › Modal Analysis")
     if node in ("dir_x", "dir_y", "dir_z"):
         return DeformationPanel(parent, app, direction=node[-1].upper())
+    if node in UAV and app.project.geometry.get("layout") == "uav":
+        return UAV[node](parent, app)
     if node in SIMPLE:
         return SIMPLE[node](parent, app)
     return PlannedPanel(parent, app, node)

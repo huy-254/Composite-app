@@ -8,13 +8,22 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - G1–G5 xong, trên nhánh `claude/tender-cannon-vx8vi3` (chưa gộp vào `main`, chưa có pull request).
 - GitHub Actions `.github/workflows/build-windows.yml` build bộ cài Windows mỗi lần push
   (3 artifact `AeroCompStudio-windows`, `LamiCalc-windows`, `WingStruct-windows`); publish một Release trên GitHub → workflow gắn file zip vào Release. Phiên Claude không tạo được Release (bị chặn), người dùng tự tạo trên web.
-- Kiểm thử: `python -m unittest discover tests` (45 test; `tests/test_ui.py` mở mọi trang, tự bỏ qua khi không có
+- Kiểm thử: `python -m unittest discover tests` (54 test; `tests/test_ui.py` mở mọi trang, tự bỏ qua khi không có
   màn hình, chạy được với `xvfb-run` trên Linux và chạy trên Windows CI). Selftest: `python app.py --selftest`.
 - 02/12/2026: đợt cải tiến giao diện theo phản hồi chạy thử (ẩn cửa sổ console khi gọi Fortran, Section Viewer
   vẽ đúng hình học + chọn vị trí trên hình chiếu bằng, cánh 3D có profile thật/đúng tỷ lệ, X/Y/Z Deformation,
   Safety Factor tick chọn đường) và tăng mũ dầm trước vùng 2. Đợt 2: X/Y/Z Deformation chỉ biến dạng theo phương đó,
   đồ thị chỉ vẽ khi khung có kích thước thật, dải thông báo cố định, profile NACA 5 số/reflex/Joukowski + nút
   Choose this airfoil, giải thích riêng A/B/D, tạo lớp trong cửa sổ PlyDialog (OK/Apply/Cancel).
+
+- 14/12/2026 bước 1 WingStruct: hai loại project, hiện chỉ có **cánh UAV nhỏ** (layout "uav", `wing.evaluate_uav`,
+  `uav_zone`, `cwl/ui/panels/uav.py`): sải 2–4 m, chữ nhật/taper, 1 xếp lớp cho cả cánh (vỏ có/không foam, số tổ hợp
+  1W+4UD; Spar 1/2: cap số tổ hợp, web số lớp woven ±45° + lõi foam 4 mm cố định), lớp UD/woven 0.125 mm
+  (ply cơ sở 0.0625 mm vì solver chỉ nhận 1 chiều dày ply), kiểm tra vừa profile ở đầu cánh (≤ 80 % chiều cao).
+  Tải bay (`beam.FLIGHT_FIELDS`): m, n, SF, phân bố elip/đều, lực đặt ở 1/4 dây. Profile diamond/hexagon ẩn với UAV.
+  `SectionView` (structure.py) vẽ mặt cắt đúng tỷ lệ, dùng chung cho Section Viewer và Structure Details UAV.
+  Cánh tên lửa (mô hình tấm, lõi foam + vỏ woven ±45°, chỉ nhập số lớp woven, ngàm dọc dây gốc, tải nhập tay,
+  flutter để sau): bước 2–4 chưa làm. AeroComp Studio giữ nguyên cánh MATLAB.
 
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
 - Kết cấu cánh cố định theo `cross_section_analysis_CW.m` / `main_CW.m` (3 vùng, chỉ xem).

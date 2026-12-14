@@ -359,7 +359,7 @@ class Project:
     def run_static(self):
         rows = self._current_section()
         w = self.wing()
-        loads = beam.evaluate_loads(self.loads, w.span)
+        loads = beam.evaluate_loads(self.loads, w.span, w)
         res = {"_sig": self.static_signature()}
         for th in self.theories():
             res[th] = beam.static_analysis(rows, w, th, loads)
@@ -371,7 +371,7 @@ class Project:
         """Ply-by-ply stresses at station `index` (static results must be up to date)."""
         rows = self._current_section()
         w = self.wing()
-        return strength.ply_detail(rows, w, beam.evaluate_loads(self.loads, w.span), index)
+        return strength.ply_detail(rows, w, beam.evaluate_loads(self.loads, w.span, w), index)
 
     def run_section_analysis(self):
         w = self.wing()

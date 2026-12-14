@@ -414,10 +414,15 @@ class GeometryError(ValueError):
 
 
 def default_geometry(layout=None):
-    """Sample geometry. layout "tapered" (default in WingStruct): the tapered part of the sample
-    wing only (y > 1.75 m), clamped at its root, ribs in m."""
+    """Sample geometry. layout "uav" (default in WingStruct): small UAV wing, one layup for the whole wing.
+    "tapered" (older WingStruct files): the tapered part of the sample wing only (y > 1.75 m)."""
     from . import edition
-    layout = layout or ("tapered" if edition().key == "wing" else "full")
+    layout = layout or ("uav" if edition().key == "wing" else "full")
+    if layout == "uav":
+        g = {key: value for key, _, _, value in UAV_GEOMETRY_FIELDS}
+        g.update({key: value for key, _, _, value, *_ in UAV_STRUCTURE_FIELDS})
+        g.update(layout="uav", shape="tapered", skin_foam=True, airfoil="NACA 2412")
+        return g
     g = {key: value for key, _, _, value in GEOMETRY_FIELDS}
     g["airfoil"] = SAMPLE_AIRFOIL
     g["layout"] = layout
@@ -446,7 +451,13 @@ class Wing:
     airfoil: str
     ribs: list = field(default_factory=list)   # m, ascending
     ignored_ribs: int = 0                         # ribs beyond the tip (ignored)
-    layout: str = "full"                          # structural zones: "full" (3 zones) or "tapered" (2 zones)
+    layout: str = "full"                          # "full" (3 zones), "tapered" (2 zones), "uav" (one layup)
+    ply_t: float = 0.0                            # thickness of one ply of the layups (m); 0: sample ply
+    structure: dict = None                        # layup inputs of a "uav" wing (numbers)
+
+    def __post_init__(self):
+        if not self.ply_t:
+            self.ply_t = PLY_T
 
     def zone_names(self):
         return LAYOUTS[self.layout][0]
@@ -460,7 +471,7 @@ class Wing:
     def zones(self):
         """Layups of the zones, with fewer plies where the airfoil is too thin for the sample layup."""
         if getattr(self, "_zones", None) is None:
-            self._zones = fit_zones(self)
+            self._zones = [uav_zone(self)] if self.layout == "uav" else fit_zones(self)
         return self._zones
 
     def chord(self, y):
@@ -502,6 +513,8 @@ class Wing:
 
 def evaluate_geometry(g):
     """Wing from the texts of the geometry form. Raises GeometryError naming the field."""
+    if g.get("layout") == "uav":
+        return evaluate_uav(g)
     v = {}
     labels = {k: lab for k, lab, _, _ in GEOMETRY_FIELDS}
     for key, label, _, _ in GEOMETRY_FIELDS:
@@ -626,7 +639,7 @@ CORE = {"E": 70e6, "G": 26.923e6, "nu": 0.3, "rho": 60.0}
 
 def zone_of(y, limits=ZONE_LIMITS):
     """Zone index of a station: y < first limit -> 0, then up to (and including) each next limit."""
-    if y < limits[0]:
+    if not limits or y < limits[0]:
         return 0
     for i, lim in enumerate(limits[1:], start=1):
         if y <= lim:
@@ -639,15 +652,16 @@ def zone_of(y, limits=ZONE_LIMITS):
 TAPERED_LIMIT = 2.0
 LAYOUTS = {"full": (ZONE_NAMES, ZONE_LIMITS, SAMPLE_ZONES),
            "tapered": ([f"Inner zone (y < {TAPERED_LIMIT:g} m)", f"Outer zone (y > {TAPERED_LIMIT:g} m)"],
-                       (TAPERED_LIMIT,), SAMPLE_ZONES[1:])}
+                       (TAPERED_LIMIT,), SAMPLE_ZONES[1:]),
+           "uav": (["Whole wing"], (), None)}
 
 PLY_T = UD_AREAL_WEIGHT / UD_INPUTS["rho_f"] / UD_INPUTS["vf"]     # thickness of one UD ply (m)
 FILL = 0.8          # caps and skins may fill at most this fraction of the section depth at a spar
 MIN_CORE = 0.001    # thinnest foam core of a sandwich skin (m)
 
 
-def stack_thickness(comp):
-    return sum(1 for code, _ in comp["layers"] if code == 1) * PLY_T + comp["core"]
+def stack_thickness(comp, ply_t=None):
+    return sum(1 for code, _ in comp["layers"] if code == 1) * (ply_t or PLY_T) + comp["core"]
 
 
 def fit_zones(w):
@@ -729,6 +743,134 @@ def describe_stack(comp):
     return " / ".join(out)
 
 
+# ---------------------------------------------------------------- small UAV wing (WingStruct)
+# Thin plies of a small UAV: the layups are built of base plies of UAV_PLY_T (the solver takes one ply
+# thickness): a UD layer = 2 base plies at 0 deg, a woven layer = base plies at +45 / -45 (as the woven ply of
+# cross_section_analysis_CW.m). Both layers are 0.125 mm thick.
+UAV_PLY_T = 0.0625e-3
+UAV_LAYER_T = 2 * UAV_PLY_T
+UD_LAYER = [0.0, 0.0]
+GROUP = W + UD_LAYER * 4                 # 1 woven + 4 UD layers
+UAV_WEB_CORE = 0.004                     # foam core of the spar webs (m), fixed
+UAV_SIDE_WIDTH = 0.010                   # flanges of the web faces bonded to the skin (m)
+UAV_RIB_CORE = 0.003                     # ribs: 1 woven / foam / 1 woven
+UAV_GEOMETRY_FIELDS = [  # key, label, unit, sample value
+    ("span", "Wing span (tip to tip)", "m", "3.0"),
+    ("root", "Root chord", "m", "0.32"),
+    ("tip", "Tip chord", "m", "0.20"),
+    ("fs", "Front spar", "% chord", "15"),
+    ("rs", "Rear spar", "% chord", "65"),
+    ("nribs", "Number of ribs (half wing)", "", "9"),
+]
+UAV_STRUCTURE_FIELDS = [  # key, label, unit, sample value, min, max, step of the spin box
+    ("skin_foam_t", "Foam thickness", "mm", "3", 1, 6, 0.5),
+    ("skin_groups", "Face: groups (1 woven + 4 UD)", "", "1", 1, 4, 1),
+    ("cap_1", "Cap: groups (1 woven + 4 UD)", "", "4", 1, 10, 1),
+    ("web_1", "Web: woven plies per face (±45°)", "", "2", 1, 4, 1),
+    ("cap_2", "Cap: groups (1 woven + 4 UD)", "", "2", 1, 10, 1),
+    ("web_2", "Web: woven plies per face (±45°)", "", "1", 1, 4, 1),
+]
+UAV_SPAN_RANGE = (2.0, 4.0)
+UAV_STATIONS = 100                       # analysis stations along the half span
+
+
+def uav_structure(g):
+    """Numbers of the layup inputs of a UAV wing; raises GeometryError naming the field."""
+    out = {"skin_foam": bool(g.get("skin_foam", True))}
+    spar = {"cap_1": "Spar 1", "web_1": "Spar 1", "cap_2": "Spar 2", "web_2": "Spar 2"}
+    for key, label, unit, _, lo, hi, step in UAV_STRUCTURE_FIELDS:
+        name = f"{spar[key]} {label[0].lower()}{label[1:]}" if key in spar else f"Skin {label[0].lower()}{label[1:]}"
+        try:
+            v = eval_expr(g.get(key, ""))
+        except EXPR_ERRORS:
+            raise GeometryError(f"{name}: enter a number") from None
+        if step == 1 and abs(v - round(v)) > 1e-9:
+            raise GeometryError(f"{name}: enter a whole number")
+        if not lo <= v <= hi:
+            raise GeometryError(f"{name}: {lo:g} to {hi:g}{' ' + unit if unit else ''}")
+        out[key] = int(round(v)) if step == 1 else v
+    return out
+
+
+def uav_zone(w):
+    """The one zone (layups) of a UAV wing from its structure inputs; checks that the skin and the caps fit
+    in the airfoil at the tip (thinnest section): at each spar they may fill FILL of the section depth."""
+    s = w.structure
+    face = GROUP * s["skin_groups"]
+    if s["skin_foam"]:
+        skin = _stack(face + face[::-1], core_at=len(face), core_t=s["skin_foam_t"] / 1000)
+    else:
+        skin = _stack(face + face[::-1])
+    z = {"skin": skin, "skin_reinf": skin, "reinf": False, "d_reinf": (0.0, 0.0),
+         "d_side": (UAV_SIDE_WIDTH, UAV_SIDE_WIDTH),
+         "rib": _stack(W + W, core_at=2, core_t=UAV_RIB_CORE), "k": {}}
+    for i in (1, 2):
+        cap = _stack(GROUP * s[f"cap_{i}"])
+        z[f"cap_{i}_u"] = z[f"cap_{i}_l"] = cap
+        z["k"][f"cap_{i}_u"] = z["k"][f"cap_{i}_l"] = s[f"cap_{i}"]
+        web = W * s[f"web_{i}"]
+        z[f"spar_{i}"] = _stack(web + web, core_at=len(web), core_t=UAV_WEB_CORE)
+        z[f"side_cap_{i}"] = _stack(web)
+    t_skin = stack_thickness(skin, w.ply_t)
+    group_t = stack_thickness(_stack(GROUP), w.ply_t)
+    c = min(w.chord(w.span), w.chord(0.0))
+    for i, f in ((1, w.fs), (2, w.rs)):
+        zu, zl = surface_z(w.airfoil, f)
+        room = FILL * (zu - zl) * c
+        need = 2 * t_skin + 2 * s[f"cap_{i}"] * group_t
+        if need > room + 1e-12:
+            k_max = int((room - 2 * t_skin) / (2 * group_t) + 1e-9)
+            if k_max < 1:
+                raise GeometryError(f"Skin too thick for the airfoil at the tip: skin + spar {i} caps would fill "
+                                    f"{need / ((zu - zl) * c) * 100:.0f} % of the section depth (at most "
+                                    f"{FILL * 100:.0f} %). Use a thinner foam or fewer groups.")
+            raise GeometryError(f"Spar {i} cap: with this skin at most {k_max} groups fit in the airfoil at the "
+                                f"tip (skin and caps may fill {FILL * 100:.0f} % of the section depth there).")
+    return z
+
+
+def evaluate_uav(g):
+    """Wing of a small UAV: rectangular or tapered, straight (unswept) quarter-chord line, ribs evenly
+    spaced, clamped at the root, one layup for the whole wing."""
+    v = {}
+    labels = {k: lab for k, lab, _, _ in UAV_GEOMETRY_FIELDS}
+    for key, label, _, _ in UAV_GEOMETRY_FIELDS:
+        try:
+            v[key] = eval_expr(g.get(key, ""))
+        except EXPR_ERRORS:
+            raise GeometryError(f"{label}: enter a number") from None
+    lo, hi = UAV_SPAN_RANGE
+    if not lo <= v["span"] <= hi:
+        raise GeometryError(f"Wing span: {lo:g} to {hi:g} m (small UAV)")
+    for key in ("root", "tip"):
+        if v[key] <= 0:
+            raise GeometryError(f"{labels[key]}: must be greater than 0")
+    if g.get("shape", "tapered") == "rectangular":
+        v["tip"] = v["root"]
+    elif v["tip"] > v["root"]:
+        raise GeometryError("Tip chord: must not be larger than the root chord")
+    if not 0 < v["fs"] < v["rs"] < 100:
+        raise GeometryError("Spars: 0 < front spar < rear spar < 100 % chord")
+    if abs(v["nribs"] - round(v["nribs"])) > 1e-9 or not 2 <= v["nribs"] <= 40:
+        raise GeometryError("Number of ribs: a whole number from 2 to 40")
+    try:
+        parsed = parse_airfoil(g.get("airfoil"))
+    except ValueError as e:
+        raise GeometryError(f"Airfoil: {e}") from None
+    if parsed is None:
+        raise GeometryError("Airfoil: choose an airfoil")
+    if parsed[0] in ("diamond", "hexagon"):
+        raise GeometryError("Airfoil: diamond and hexagon profiles are for missile fins; choose a NACA or "
+                            "Joukowski airfoil")
+    half = v["span"] / 2
+    n = int(round(v["nribs"]))
+    ribs = [half * i / (n - 1) for i in range(n)]
+    w = Wing(half, 0.0, v["root"], v["tip"], 0.25 * (v["root"] - v["tip"]), v["fs"] / 100, v["rs"] / 100, 0.0,
+             half / UAV_STATIONS, g["airfoil"], ribs, layout="uav", ply_t=UAV_PLY_T, structure=uav_structure(g))
+    w.zones()                       # raises GeometryError when the layup does not fit in the airfoil
+    return w
+
+
 # ---------------------------------------------------------------- section analysis
 SECTION_COLUMNS = ["y", "c", "x_LE", "EI", "GJ", "EA", "m", "Im", "x_E", "x_C", "EI_z", "EI_xz", "x_N", "z_E", "z_C",
                    "kGA", "rhoI", "spar_1_up", "spar_1_low", "foam_1_up", "foam_1_low", "spar_2_up",
@@ -740,10 +882,11 @@ EXPORT_COLUMNS = [("y", "(m)"), ("c", "(m)"), ("x_LE", "(m)"), ("EI", "(N.m^2)")
                   ("EI_z", "(N.m^2)"), ("EI_xz", "(N.m^2)"), ("x_N", "(-/c)"), ("z_E", "(-/c)"), ("z_C", "(-/c)")]
 
 
-def ud_ply():
-    """(E1, E2, G12, nu12, rho, t) of the sample-wing UD ply in SI units."""
+def ud_ply(t=None):
+    """(E1, E2, G12, nu12, rho, t) of the sample-wing UD ply in SI units; t: ply thickness (m), by default
+    the sample ply (the elastic properties and density do not depend on it)."""
     p = solvers.ply_properties(UD_INPUTS)
-    t = UD_AREAL_WEIGHT / UD_INPUTS["rho_f"] / UD_INPUTS["vf"]
+    t = t or UD_AREAL_WEIGHT / UD_INPUTS["rho_f"] / UD_INPUTS["vf"]
     return p, (p["E1c"] * 1e9, p["E2c"] * 1e9, p["G12c"] * 1e9, p["nju12_c"], p["rho_c"], t)
 
 
@@ -753,7 +896,7 @@ CORE_STRENGTHS = (1.5e6, 1.5e6, 1.5e6, 1.5e6, 0.93e6)   # XT XC YT YC S of the P
 def section_input(wing, ys=None, zones=None, mode=0, extra=None):
     """Text input for section_calc. extra: per-station load data for mode >= 1."""
     zones = wing.zones() if zones is None else zones
-    p, ud = ud_ply()
+    p, ud = ud_ply(wing.ply_t)
     up, lo = airfoil_points(wing.airfoil)
     ys = wing.stations() if ys is None else ys
     ud_str = [p[k] * 1e6 for k in ("sLc_tens", "sLc_compr", "sTc_tens", "sTc_compr", "sLTc")]

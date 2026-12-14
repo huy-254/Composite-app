@@ -11,7 +11,7 @@ SPAR = "#C2410C"
 RIB = "#9CA3AF"
 CLAMP = "#7C3AED"
 ZONE_FILL = ["#EFF6FF", "#F0FDF4", "#FEFCE8"]
-ZONE_SHORT = {"full": ["Zone 1", "Zone 2", "Outer"], "tapered": ["Inner zone", "Outer zone"]}
+ZONE_SHORT = {"full": ["Zone 1", "Zone 2", "Outer"], "tapered": ["Inner zone", "Outer zone"], "uav": [""]}
 
 
 def draw_planform(c, w, highlight_ribs=False, legend=True):
@@ -340,7 +340,10 @@ class AirfoilPanel(Panel):
         self.list.tag_configure("family", font=(theme.FAMILY, 10, "bold"))
         self.list.tag_configure("current", foreground="#1D4ED8", font=(theme.FAMILY, 10, "bold"))
         self.list.tag_configure("custom", foreground=theme.ACCENT)
+        uav = self.project.geometry.get("layout") == "uav"
         for fam, names in wing.AIRFOIL_FAMILIES:
+            if uav and wing.CUSTOM_FAMILIES.get(fam) in ("diamond", "hexagon"):
+                continue                      # missile-fin profiles: not for a UAV wing
             fid = "fam:" + fam
             self.list.insert("", "end", iid=fid, text=fam, open=True, tags=("family",))
             for name in names:
@@ -392,6 +395,8 @@ class AirfoilPanel(Panel):
         self.param_rows = {}
         bg = ttk.Style().lookup("Treeview", "fieldbackground") or "#FFFFFF"
         for kind, rows in self.PARAM_ROWS.items():
+            if not self.list.exists("custom:" + kind):
+                continue
             for key, label, unit, hint in rows:
                 f = tk.Frame(self.list, background=bg)
                 tk.Label(f, text=label, background=bg, foreground=theme.TEXT, width=5, anchor="e",
@@ -465,13 +470,15 @@ class AirfoilPanel(Panel):
     # ------------------------------------------------------------ list
     def _mark_current(self):
         for _, names in wing.AIRFOIL_FAMILIES:
-            for name in names:
+            for name in (n for n in names if self.list.exists(n)):
                 cur = name == self.current
                 self.list.item(name, text=("✓ " if cur else "    ") + name, tags=("current",) if cur else ())
         cur_kind = None
         if not self.list.exists(self.current) and wing.is_airfoil(self.current):
             cur_kind = wing.parse_airfoil(self.current)[0]
         for kind, text in self.CUSTOM_TEXT.items():
+            if not self.list.exists("custom:" + kind):
+                continue
             if kind == cur_kind:
                 self.list.item("custom:" + kind, text=f"✓ {self.current}", tags=("current",))
             else:
@@ -490,7 +497,8 @@ class AirfoilPanel(Panel):
             return
         self.kind = sel[0][7:] if sel[0].startswith("custom:") else None
         for kind in self.PARAM_ROWS:
-            self.list.item("custom:" + kind, open=kind == self.kind)
+            if self.list.exists("custom:" + kind):
+                self.list.item("custom:" + kind, open=kind == self.kind)
         self._place_params_later()
         if self.kind:
             last = self.list.get_children("custom:" + self.kind)[-1]

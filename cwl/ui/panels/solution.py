@@ -275,7 +275,7 @@ class LoadsPanel(Panel):
         fig = self.plot.figure
         try:
             w = self.project.wing()
-            loads = beam.evaluate_loads(self.project.loads, w.span)
+            loads = beam.evaluate_loads(self.project.loads, w.span, w)
             rows = self.project._current_section()
             F_shear, M_t = beam.section_loads(rows, w, loads)
         except ERRORS as e:

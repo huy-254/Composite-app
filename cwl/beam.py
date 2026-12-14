@@ -26,11 +26,24 @@ def default_beam_settings():
     return {"theory": "both", "nmodes": "20"}
 
 
+FLIGHT_FIELDS = [  # small UAV: key, label, unit, sample value
+    ("mass", "Take-off mass", "kg", "25"),
+    ("n", "Load factor n", "", "3.8"),
+    ("sf", "Safety factor", "", "1.5"),
+]
+DISTRIBUTIONS = {"elliptic": "Elliptic", "uniform": "Uniform"}
+FLIGHT_POINTS = 50          # point loads that represent the lift distribution of the half wing
+
+
 def default_loads(layout=None):
-    """Sample loads. layout "tapered" (default in WingStruct): the loads on the tapered part of the
-    sample wing (y > 1.75 m), moved with it."""
+    """Sample loads. layout "uav" (default in WingStruct): flight case of a small UAV (mass, load factor,
+    lift distribution). "tapered": the loads on the tapered part of the sample wing (y > 1.75 m)."""
     from . import edition
-    layout = layout or ("tapered" if edition().key == "wing" else "full")
+    layout = layout or ("uav" if edition().key == "wing" else "full")
+    if layout == "uav":
+        d = {key: value for key, _, _, value in FLIGHT_FIELDS}
+        d.update(mode="flight", dist="elliptic")
+        return d
     points = [list(p) for p in SAMPLE_LOADS]
     if layout == "tapered":
         points = [[f"{float(y) - 1.75:.6g}", f] for y, f in points if float(y) > 1.75]
@@ -56,7 +69,44 @@ class Loads:
     n: float = 1.0
 
 
-def evaluate_loads(d, span):
+def lift_share(y0, y1, b, dist):
+    """Fraction of the half-wing lift between y0 and y1 (0 <= y0 < y1 <= b)."""
+    if dist == "uniform":
+        return (y1 - y0) / b
+    F = lambda y: (y / b * math.sqrt(max(0.0, 1 - (y / b) ** 2)) + math.asin(min(1.0, y / b))) / 2
+    return (F(y1) - F(y0)) / (math.pi / 4)
+
+
+def flight_case(d):
+    """(mass, n, sf, dist) of a UAV flight case; raises BeamError naming the field."""
+    v = {key: _num(d.get(key, ""), label) for key, label, _, _ in FLIGHT_FIELDS}
+    if v["mass"] <= 0:
+        raise BeamError("Take-off mass: must be greater than 0")
+    if not 0 < v["n"] <= 15:
+        raise BeamError("Load factor n: 0 to 15")
+    if not 1 <= v["sf"] <= 3:
+        raise BeamError("Safety factor: 1 to 3")
+    dist = d.get("dist", "elliptic")
+    if dist not in DISTRIBUTIONS:
+        raise BeamError("Lift distribution: choose one")
+    return v["mass"], v["n"], v["sf"], dist
+
+
+def evaluate_loads(d, span, wing=None):
+    if d.get("mode") == "flight":
+        # lift of the half wing = sf * n * m * g / 2, spread as point loads at the centres of equal strips;
+        # it acts at the quarter chord (shared between the spars); the wing's own weight (x n * sf) relieves it
+        mass, n, sf, dist = flight_case(d)
+        half = sf * n * mass * G / 2
+        ys, Fs = [], []
+        for i in range(FLIGHT_POINTS):
+            y0, y1 = span * i / FLIGHT_POINTS, span * (i + 1) / FLIGHT_POINTS
+            ys.append((y0 + y1) / 2)
+            Fs.append(half * lift_share(y0, y1, span, dist))
+        share = 0.8
+        if wing is not None:
+            share = min(1.0, max(0.0, (wing.rs - 0.25) / (wing.rs - wing.fs)))
+        return Loads(ys, Fs, share, n * sf)
     mult = _num(d.get("multiplier", "1"), "Load multiplier")
     share = _num(d.get("front_share", "80"), "Front spar share") / 100
     if not 0 <= share <= 1:

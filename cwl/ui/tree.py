@@ -69,7 +69,7 @@ def node_statuses(project):
     except beam.BeamError:
         out["beam"] = "error"
     try:
-        beam.evaluate_loads(project.loads, w.span if w else 1e9)
+        beam.evaluate_loads(project.loads, w.span if w else 1e9, w)
         out["loads"] = "ok"
     except beam.BeamError:
         out["loads"] = "error"

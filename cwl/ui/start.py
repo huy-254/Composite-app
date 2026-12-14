@@ -45,6 +45,8 @@ class StartWindow(tk.Toplevel):
         ttk.Label(left, text=edition().name, style="Header.TLabel").pack(anchor="w")
         ttk.Label(left, text=edition().tagline, style="Muted.TLabel").pack(
             anchor="w", pady=(2, 18))
+        if edition().key == "wing":
+            self._wing_types(left)
         for text, choice, accent in ((edition().sample, ("sample",), True), ("New project", ("new",), False),
                                      ("Open project…", ("open",), False)):
             ttk.Button(left, text=text, width=26, style="Accent.TButton" if accent else "TButton",
@@ -67,6 +69,26 @@ class StartWindow(tk.Toplevel):
         y = parent.winfo_rooty() + (parent.winfo_height() - self.winfo_reqheight()) // 3
         self.geometry(f"+{max(x, 0)}+{max(y, 0)}")
         self.grab_set()
+
+    def _wing_types(self, parent):
+        """The two kinds of wing project; only the small UAV wing is available in this version."""
+        from . import theme
+        ttk.Label(parent, text="WING TYPE", style="Section.TLabel").pack(anchor="w", pady=(0, 6))
+        row = ttk.Frame(parent)
+        row.pack(anchor="w", pady=(0, 14))
+        for title, lines, on in (("Small UAV wing", "Beam model · span 2–4 m\nrectangular or tapered\nNACA, Joukowski",
+                                  True),
+                                 ("Missile fin", "Plate model · delta, trapezoid\ndiamond, hexagon\n"
+                                  "coming in a later version", False)):
+            card = tk.Frame(row, background=theme.ACCENT if on else "#E2E8F0", padx=2, pady=2)
+            card.pack(side="left", padx=(0, 10))
+            inner = tk.Frame(card, background="#EFF6FF" if on else "#F8FAFC", padx=12, pady=8)
+            inner.pack()
+            tk.Label(inner, text=("● " if on else "○ ") + title, background=inner["background"],
+                     foreground=theme.ACCENT_TEXT if on else "#94A3B8",
+                     font=(theme.FAMILY, 10, "bold")).pack(anchor="w")
+            tk.Label(inner, text=lines, background=inner["background"], justify="left",
+                     foreground=theme.TEXT if on else "#94A3B8", font=(theme.FAMILY, 9)).pack(anchor="w")
 
     def _choose(self, choice):
         self.choice = choice
