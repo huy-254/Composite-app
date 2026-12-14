@@ -1,4 +1,4 @@
-"""WingStruct, missile fin (plate model): Fin Geometry and Fin Layup pages; the plate model and its
+"""WingStruct, missile fin (plate model): Fin Geometry, Fin Layup and Plate Model pages; the loads and
 results come in a later version."""
 import math
 import tkinter as tk
@@ -331,3 +331,161 @@ class FinLayupPanel(Panel):
                       "may fill at most 80 % of the root thickness."),
                 ("p", "The fin will be analysed as a plate (Mindlin theory, shear of the foam core included) in "
                       "a later version: frequencies, deflection and the safety factor of the plies.")]
+
+
+# ---------------------------------------------------------------- plate model
+STIFF_COLORS = ["#EFF6FF", "#DBEAFE", "#BFDBFE", "#93C5FD", "#60A5FA", "#3B82F6", "#2563EB", "#1D4ED8"]
+
+
+def draw_mesh(c, f, m):
+    """Planform with the finite element mesh, elements coloured by their bending stiffness D11 (log scale);
+    the clamped root along the body."""
+    c.delete("all")
+    X, Y, k, W, H = fin_frame(c, f, (40, 30, 44, 40))
+    draw_body(c, Y(0), W)
+    d = [p["D"][0][0] for p in m["props"]]
+    lo, hi = math.log10(max(min(d), 1e-6)), math.log10(max(d))
+    span = max(hi - lo, 1e-9)
+    n = len(STIFF_COLORS)
+    for e, dv in zip(m["elements"], d):
+        col = STIFF_COLORS[min(n - 1, int((math.log10(max(dv, 1e-6)) - lo) / span * n))]
+        pts = [v for kk in e for v in (X(m["nodes"][kk][0]), Y(m["nodes"][kk][1]))]
+        c.create_polygon(*pts, fill=col, outline="#64748B", width=1)
+    for (x, y), fx in zip(m["nodes"], m["fixed"]):
+        if fx:
+            c.create_polygon(X(x), Y(y), X(x) - 4, Y(y) + 7, X(x) + 4, Y(y) + 7, fill="#DC2626", outline="")
+    c.create_polygon(*[v for x, y in f.corners() for v in (X(x), Y(y))], fill="", outline=FIN_LINE, width=2)
+    x = 14
+    c.create_text(x, 14, text="bending stiffness D11 (N·m):", anchor="w", fill=theme.TEXT, font=(theme.FAMILY, 9))
+    x += 170
+    for i, col in enumerate(STIFF_COLORS):
+        c.create_rectangle(x, 7, x + 22, 21, fill=col, outline="#CBD5E1")
+        if i in (0, n // 2, n - 1):
+            v = 10 ** (lo + span * (i + 0.5) / n)
+            c.create_text(x + 11, 30, text=f"{v:.3g}", fill=theme.MUTED, font=(theme.FAMILY, 7))
+        x += 24
+    c.create_polygon(x + 16, 14, x + 12, 21, x + 20, 21, fill="#DC2626", outline="")
+    c.create_text(x + 26, 14, text="clamped node", anchor="w", fill=theme.MUTED, font=(theme.FAMILY, 8))
+
+
+class PlateModelPanel(Panel):
+    """Finite element model of the fin: mesh density, the mesh drawn over the fin and the stiffness of the
+    layup; a quick check of the first natural frequencies."""
+
+    def __init__(self, parent, app):
+        super().__init__(parent, app, "Plate Model", scroll=True)
+        from ... import plate
+        self.plate = plate
+        g = self.project.geometry
+        left = ttk.Frame(self.body)
+        left.grid(row=0, column=0, sticky="nw", padx=(0, 20))
+        right = ttk.Frame(self.body)
+        right.grid(row=0, column=1, sticky="new")
+        self.body.columnconfigure(1, weight=1)
+        box = ttk.LabelFrame(left, text="MESH", padding=10)
+        box.pack(fill="x", pady=(0, 10))
+        level = g.get("mesh", "medium")
+        self.seg = Segmented(box, [(k, v[0]) for k, v in plate.MESHES.items()], level, self._mesh)
+        self.seg.pack(anchor="w")
+        self.mesh_note = ttk.Label(box, text="", style="Muted.TLabel")
+        self.mesh_note.pack(anchor="w", pady=(6, 0))
+        box = ttk.LabelFrame(left, text="ELEMENT", padding=10)
+        box.pack(fill="x", pady=(0, 10))
+        ttk.Label(box, justify="left", text="Mindlin plate, 4 nodes (MITC4).\n"
+                                            "Per node: deflection w and two rotations.\n"
+                                            "Shear of the foam core included.\n"
+                                            "Root nodes clamped (fin fixed to the body).").pack(anchor="w")
+        self.st1 = stats_row(left, [("nodes", "Nodes"), ("els", "Elements")])
+        self.st2 = stats_row(left, [("dof", "Unknowns"), ("mass", "Mesh mass")])
+        self.st3 = stats_row(left, [("d11", "D11 at root"), ("s", "Shear stiff. root")])
+
+        box = ttk.LabelFrame(right, text="FINITE ELEMENT MESH", padding=8)
+        box.pack(fill="x")
+        self.canvas = tk.Canvas(box, height=330, background=theme.PANEL_BG, highlightthickness=0)
+        self.canvas.pack(fill="x")
+        box = ttk.LabelFrame(right, text="QUICK CHECK", padding=10)
+        box.pack(fill="x", pady=(10, 0))
+        ttk.Button(box, text="Check frequencies", command=self._check).pack(side="left", anchor="n")
+        self.freq = ttk.Label(box, text="", style="Muted.TLabel", justify="left")
+        self.freq.pack(side="left", padx=(14, 0))
+        self.err = ttk.Label(right, text="", style="Error.TLabel", wraplength=600)
+        self.err.pack(anchor="w", pady=(6, 0))
+        self._job, self.mesh = None, None
+        self.after_shown(self._redraw)
+        self.canvas.bind("<Configure>", lambda e: self._later())
+
+    def _mesh(self, key):
+        self.project.geometry["mesh"] = key
+        self.app.mark_dirty()
+        self.app.refresh_marks()
+        self.seg.set(key)
+        self._redraw()
+
+    def _later(self):
+        if self._job:
+            self.after_cancel(self._job)
+        self._job = self.after(120, self._redraw)
+
+    def _redraw(self):
+        self._job = None
+        level = self.project.geometry.get("mesh", "medium")
+        _, nu, nv = self.plate.MESHES[level]
+        self.mesh_note.configure(text=f"{nu} elements along the chord × {nv} along the span")
+        self.freq.configure(text="First natural frequencies of the clamped fin (no load),\n"
+                                 "computed with the mesh above.")
+        try:
+            f = self.project.fin()
+        except fin.FinError as e:
+            draw_error(self.canvas, str(e))
+            for v in list(self.st1.values()) + list(self.st2.values()) + list(self.st3.values()):
+                v.set("—")
+            self.err.configure(text=str(e))
+            self.mesh = None
+            return
+        self.err.configure(text="")
+        self.f, self.mesh = f, self.plate.mesh(f, level)
+        m = self.mesh
+        draw_mesh(self.canvas, f, m)
+        free = sum(1 for fx in m["fixed"] if not fx)
+        self.st1["nodes"].set(f"{len(m['nodes'])}")
+        self.st1["els"].set(f"{len(m['elements'])}")
+        self.st2["dof"].set(f"{3 * free}")
+        self.st2["mass"].set(f"{self.plate.mesh_mass(m) * 1000:.0f} g")
+        root = self.plate.local_section(f.max_depth(0.0), f.n_woven)
+        self.st3["d11"].set(f"{root['D'][0][0]:.0f} N·m")
+        self.st3["s"].set(f"{root['S'][0][0] / 1000:.0f} kN/m")
+
+    def _check(self):
+        if self.mesh is None:
+            return
+        from ... import solvers
+        try:
+            m = self.mesh
+            r = self.plate.run_plate(m["nodes"], m["fixed"], m["elements"], m["props"], "modal", 4)
+        except (solvers.SolverError, OSError) as e:
+            self.freq.configure(text=f"Solver error: {e}")
+            return
+        fs = [math.sqrt(max(v, 0.0)) / (2 * math.pi) for v in r["lam"]]
+        self.freq.configure(text="    ".join(f"f{i + 1} = {v:.0f} Hz" for i, v in enumerate(fs)) +
+                                 "\nThe full modal analysis (mode shapes) comes with the Solution.")
+
+    def default_explanation(self):
+        return [("h", "Plate model of the fin"),
+                ("p", "A missile fin is short and wide (aspect ratio about 1–3), its chord shrinks quickly along "
+                      "the span and it is fixed along the whole root chord. A beam model (one line of sections) "
+                      "no longer describes it: the fin bends and twists as a plate, the chordwise bending matters "
+                      "and the deflection varies across the chord."),
+                ("p", "The fin is divided into quadrilateral elements (triangles at a pointed tip). Every node "
+                      "has three unknowns: the deflection w and the rotations of the normal. Mindlin theory lets "
+                      "the normal rotate on its own, so the shear deformation of the soft foam core is included; "
+                      "the MITC4 element avoids the 'shear locking' of simple Mindlin elements where the fin is "
+                      "thin."),
+                ("p", "Each element takes the layup at its position: the woven skins (±45° plies) and the foam "
+                      "core between them, so the bending stiffness D varies with the cube of the local thickness "
+                      "- largest at the root, small near the sharp edges (colours of the mesh)."),
+                ("p", "A finer mesh gives more accurate results and takes longer. Medium is accurate to about "
+                      "1–3 % for the first frequencies; use Fine to check convergence."),
+                ("h", "Check of the solver"),
+                ("p", "For a square cantilever plate the element gives λ = ωa²√(ρh/D) = 3.47, 8.50, 21.3, 27.2, "
+                      "31.0 for the first five modes (Leissa: 3.47, 8.51, 21.3, 27.2, 31.0), and a long strip "
+                      "gives the frequency and tip deflection of a cantilever beam.")]

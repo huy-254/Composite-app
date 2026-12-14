@@ -9,7 +9,7 @@ import sys
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 EXT = ".exe" if sys.platform.startswith("win") else ""
 solvers = [(os.path.join(ROOT, f"{name}{EXT}"), ".") for name in ("ply_calc", "laminate_calc", "section_calc",
-                                                                   "beam_calc")]
+                                                                   "beam_calc", "plate_calc")]
 datas = solvers + [
     (os.path.join(ROOT, "cwl", "ui", icon), os.path.join("cwl", "ui"))
     for icon in ("app_icon.png", "app_icon_laminate.png", "app_icon_wing.png")

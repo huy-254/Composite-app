@@ -63,7 +63,7 @@ def node_statuses(project):
             geo = "ok"
         except fin.FinError:
             geo = "error"
-        return {"airfoil": geo, "fingeo": geo, "finlayup": geo, "plate": "solve", "solution": "solve"}
+        return {"airfoil": geo, "fingeo": geo, "finlayup": geo, "plate": geo, "solution": "solve"}
     out = {}
     for p in project.plies:
         out[f"ply:{p.id}"] = solve(p.status())

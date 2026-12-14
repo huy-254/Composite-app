@@ -4,10 +4,6 @@ from tkinter import ttk
 from .base import Panel
 
 PLANNED = {
-    "plate": ("Plate Model", "3 (next version)", [
-        "Mindlin plate elements over the fin (mesh Coarse / Medium / Fine), shear of the foam core included",
-        "Stiffness from the local layup: woven skins and foam core, thickness following the airfoil",
-        "Clamped along the root chord"]),
     "fin_solution": ("Solution", "4 (later version)", [
         "Loads: normal force N and centre of pressure (x_cp, y_cp), safety factor",
         "Modal analysis: natural frequencies and mode shapes of the fin",

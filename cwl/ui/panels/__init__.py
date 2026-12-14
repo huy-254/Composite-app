@@ -8,7 +8,7 @@ from .solution import (BeamPanel, DeformationPanel, FrequenciesPanel, LoadsPanel
 from .safety import PlyDetailPanel, SafetyFactorPanel
 from .structure import SectionPanel, StructurePanel, ViewerPanel
 from .uav import UavGeometryPanel, UavLoadsPanel, UavStructurePanel
-from .fin import FinGeometryPanel, FinLayupPanel
+from .fin import FinGeometryPanel, FinLayupPanel, PlateModelPanel
 
 SIMPLE = {"geometry": GeometryPanel, "airfoil": AirfoilPanel, "structure": StructurePanel,
           "section": SectionPanel, "viewer": ViewerPanel, "beam": BeamPanel, "solution": SolutionPanel,
@@ -42,6 +42,8 @@ def panel_for(node, parent, app):
             return FinGeometryPanel(parent, app)
         if node == "finlayup":
             return FinLayupPanel(parent, app)
+        if node == "plate":
+            return PlateModelPanel(parent, app)
         return PlannedPanel(parent, app, "fin_solution" if node == "solution" else node)
     if node in UAV and app.project.geometry.get("layout") == "uav":
         return UAV[node](parent, app)

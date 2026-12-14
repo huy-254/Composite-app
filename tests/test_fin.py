@@ -109,6 +109,14 @@ class FinPagesTest(unittest.TestCase):
                 while time.time() < end:
                     root.update()
                     time.sleep(0.02)
+            # plate model page: change the mesh, run the quick frequency check
+            app.select("plate")
+            root.update()
+            app.panel._mesh("coarse")
+            app.panel._check()
+            root.update()
+            self.assertIn("f1 = ", app.panel.freq.cget("text"))
+            self.assertEqual(app.project.geometry["mesh"], "coarse")
             # a layup that does not fit marks the fin nodes red
             app.select("finlayup")
             app.panel.var.set("10")
