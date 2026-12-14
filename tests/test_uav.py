@@ -77,6 +77,37 @@ class UavLoadsTest(unittest.TestCase):
                 beam.evaluate_loads(d, w.span, w)
 
 
+    def test_point_load(self):
+        w = wing.evaluate_geometry(uav())
+        d = beam.default_loads("uav")
+        d.update(case="point", point_F="200")
+        loads = beam.evaluate_loads(d, w.span, w)             # at the tip: as entered, no weight
+        self.assertEqual((loads.y, loads.F, loads.n), ([w.span], [200.0], 0.0))
+        d.update(point_tip="0", point_y="0.6")
+        self.assertEqual(beam.evaluate_loads(d, w.span, w).y, [0.6])
+        for key, value in (("point_y", "0"), ("point_y", str(w.span + 0.1)), ("point_F", "-5"), ("point_F", "x")):
+            bad = dict(d, **{key: value})
+            with self.assertRaises(beam.BeamError):
+                beam.evaluate_loads(bad, w.span, w)
+        bad = dict(d, point_tip="1", point_y=str(w.span + 1))   # the distance is not used at the tip
+        self.assertEqual(beam.evaluate_loads(bad, w.span, w).y, [w.span])
+
+    def test_point_load_strength(self):
+        """Half the arm, same force: twice the safety factor (bending at the root governs)."""
+        import cwl
+        cwl.set_edition("wing")
+        try:
+            p = model.sample_project()
+        finally:
+            cwl.set_edition("full")
+        p.run_section_analysis()
+        p.loads.update(case="point", point_F="200", point_tip="1")
+        sf_tip = strength.critical(p.run_static()["strength"])[0]
+        p.loads.update(point_tip="0", point_y=str(p.wing().span / 2))
+        sf_mid = strength.critical(p.run_static()["strength"])[0]
+        self.assertAlmostEqual(sf_mid / sf_tip, 2.0, delta=0.05)
+
+
 class UavAnalysisTest(unittest.TestCase):
     def test_full_chain(self):
         import cwl

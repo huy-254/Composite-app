@@ -45,9 +45,9 @@ STATIC_RESULTS = ("static", "total", "dir_x", "dir_y", "dir_z", "sf", "plydetail
 # missile fin (WingStruct, plate model): replaces the wing nodes in a fin project
 FIN_NODES = [
     ("airfoil", "", "Airfoil", "airfoil"),
-    ("fingeo", "", "Fin Geometry", "geometry"),
-    ("finlayup", "", "Fin Layup", "structure"),
-    ("plate", "", "Plate Model", "beam"),
+    ("fingeo", "", "Fin Geometry", "fingeo"),
+    ("finlayup", "", "Fin Layup", "finlayup"),
+    ("plate", "", "Plate Model", "plate"),
     ("solution", "", "Solution", "solution"),
     ("loads", "solution", "Loads", "loads"),
     ("modal", "solution", "Modal Analysis", "modal"),
@@ -56,6 +56,19 @@ FIN_NODES = [
     ("total", "static", "Total Deformation", "result"),
     ("sf", "static", "Safety Factor", "safety"),
 ]
+
+
+def tree_nodes(project):
+    """Fixed items of the tree for this project. In WingStruct the loads are an item of their own before
+    the beam / plate model (in AeroComp Studio they stay under Solution, as in ANSYS)."""
+    from .. import edition
+    nodes = FIN_NODES if project.is_fin else FIXED_NODES
+    if edition().key != "wing":
+        return nodes
+    loads = ("loads", "", "Loads", "loads")
+    out = [n for n in nodes if n[0] != "loads"]
+    at = next(i for i, n in enumerate(out) if n[0] in ("beam", "plate"))
+    return out[:at] + [loads] + out[at:]
 
 
 def node_statuses(project):
@@ -164,7 +177,7 @@ class ModelTree(ttk.Frame):
         self.nodes, self.order = {}, []
         from .. import edition
         ed = edition()
-        for node, parent, label, icon in (FIN_NODES if project.is_fin else FIXED_NODES):
+        for node, parent, label, icon in tree_nodes(project):
             if not ed.has(node):
                 continue
             self._add(node, parent, label, icon, bold=parent == "", is_open=was_open.get(node, True))

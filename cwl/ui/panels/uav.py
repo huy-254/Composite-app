@@ -349,37 +349,102 @@ class UavStructurePanel(Panel):
 
 # ---------------------------------------------------------------- loads
 class UavLoadsPanel(Panel):
-    """Flight case of a small UAV: take-off mass, load factor, safety factor and lift distribution."""
+    """Loads of a small UAV wing: flight case (take-off mass, load factor, safety factor, lift distribution)
+    or one point force (distance from the root or at the tip, magnitude)."""
 
     def __init__(self, parent, app):
-        super().__init__(parent, app, "Solution › Loads", scroll=True)
+        super().__init__(parent, app, "Loads", scroll=True)
         d = self.project.loads
         left = ttk.Frame(self.body)
         left.grid(row=0, column=0, sticky="nw", padx=(0, 20))
         right = ttk.Frame(self.body)
         right.grid(row=0, column=1, sticky="new")
         self.body.columnconfigure(1, weight=1)
-        box = ttk.LabelFrame(left, text="FLIGHT CASE", padding=10)
+        box = ttk.LabelFrame(left, text="LOAD CASE", padding=10)
+        box.pack(fill="x", pady=(0, 10))
+        Segmented(box, list(beam.CASES.items()), d.get("case", "flight"), self._case).pack(anchor="w")
+        # flight case
+        self.flight = ttk.Frame(left)
+        box = ttk.LabelFrame(self.flight, text="FLIGHT CASE", padding=10)
         box.pack(fill="x", pady=(0, 10))
         for r, (key, label, unit, _) in enumerate(beam.FLIGHT_FIELDS):
             var = tk.StringVar(value=d.get(key, ""))
             field_row(box, r, label, var, unit)
             var.trace_add("write", lambda *_, k=key, v=var: self._set(k, v.get()))
-        box = ttk.LabelFrame(left, text="LIFT DISTRIBUTION", padding=10)
+        box = ttk.LabelFrame(self.flight, text="LIFT DISTRIBUTION", padding=10)
         box.pack(fill="x")
         Segmented(box, list(beam.DISTRIBUTIONS.items()), d.get("dist", "elliptic"),
                   lambda k: self._set("dist", k) or True).pack(anchor="w")
-        ttk.Label(left, text="The lift acts at the quarter chord.\nThe wing's own weight (× n × safety factor)\n"
-                             "relieves the bending.", style="Muted.TLabel", justify="left").pack(anchor="w", pady=(10, 0))
-        box = ttk.LabelFrame(right, text="LIFT ALONG THE SPAN (HALF WING, DESIGN LOAD)", padding=8)
+        ttk.Label(self.flight, text="The lift acts at the quarter chord.\nThe wing's own weight (× n × safety factor)\n"
+                                    "relieves the bending.", style="Muted.TLabel", justify="left").pack(
+            anchor="w", pady=(10, 0))
+        # point load
+        self.point = ttk.Frame(left)
+        box = ttk.LabelFrame(self.point, text="POINT LOAD", padding=10)
         box.pack(fill="x")
-        self.canvas = tk.Canvas(box, height=250, background=theme.PANEL_BG, highlightthickness=0)
+        self.point_vars = {}
+        hints = {"point_y": "", "point_F": "typical %d – %d N" % beam.POINT_TYPICAL}
+        for r, (key, label, unit, _) in enumerate(beam.POINT_FIELDS):
+            var = tk.StringVar(value=d.get(key, ""))
+            e = field_row(box, r, label, var, unit)
+            hint = ttk.Label(box, text=hints[key], style="Muted.TLabel")
+            hint.grid(row=r, column=3, sticky="w", padx=(10, 0))
+            var.trace_add("write", lambda *_, k=key, v=var: self._set(k, v.get()))
+            self.point_vars[key] = (var, e, hint)
+        self.tip = TickBox(box, "At the wing tip", d.get("point_tip", "1") == "1", self._tip)
+        self.tip.frame.grid(row=len(beam.POINT_FIELDS), column=0, columnspan=4, sticky="w", pady=(8, 0))
+        ttk.Label(self.point, text="The force acts at the quarter chord, as entered\n(design value: no safety "
+                                   "factor is added).\nThe wing's own weight is left out.", style="Muted.TLabel",
+                  justify="left").pack(anchor="w", pady=(10, 0))
+        self.chart = ttk.LabelFrame(right, text="", padding=8)
+        self.chart.pack(fill="x")
+        self.canvas = tk.Canvas(self.chart, height=250, background=theme.PANEL_BG, highlightthickness=0)
         self.canvas.pack(fill="x")
         self.canvas.bind("<Configure>", lambda e: self._draw())
-        self.stat_vars = stats_row(right, [("L", "Lift L = n·m·g"), ("half", "Half wing × SF"),
-                                           ("M", "Root bending moment × SF"), ("y", "Resultant at")])
+        self.stats_box = ttk.Frame(right)
+        self.stats_box.pack(fill="x")
         self.err = ttk.Label(right, text="", style="Error.TLabel", wraplength=560)
         self.err.pack(anchor="w", pady=(6, 0))
+        self._layout()
+
+    def _case(self, key):
+        self.project.loads["case"] = key
+        self._layout()
+        self.app.mark_dirty()
+        self.app.refresh_marks()
+        return True
+
+    def _tip(self, on):
+        self._set("point_tip", "1" if on else "0")
+        self._layout_point()
+
+    def _layout(self):
+        point = self.project.loads.get("case", "flight") == "point"
+        (self.point if point else self.flight).pack(fill="x", anchor="nw")
+        (self.flight if point else self.point).pack_forget()
+        for w in self.stats_box.winfo_children():
+            w.destroy()
+        if point:
+            self.chart.configure(text="POINT LOAD ON THE HALF WING")
+            self.stat_vars = stats_row(self.stats_box, [("F", "Force F"), ("y", "Applied at"),
+                                                        ("M", "Root bending moment"), ("V", "Root shear force")])
+        else:
+            self.chart.configure(text="LIFT ALONG THE SPAN (HALF WING, DESIGN LOAD)")
+            self.stat_vars = stats_row(self.stats_box, [("L", "Lift L = n·m·g"), ("half", "Half wing × SF"),
+                                                        ("M", "Root bending moment × SF"), ("y", "Resultant at")])
+        self._layout_point()
+
+    def _layout_point(self):
+        """The distance entry is off when the force is at the tip; its hint gives the allowed range."""
+        var, e, hint = self.point_vars["point_y"]
+        tip = self.tip.value
+        e.configure(state="disabled" if tip else "normal")
+        try:
+            b = self.project.wing().span
+            hint.configure(text=f"at the tip: {b:g} m" if tip else f"0 – {b:g} m")
+        except wing.GeometryError:
+            hint.configure(text="")
+        self._draw()
 
     def _set(self, key, value):
         self.project.loads[key] = value
@@ -393,7 +458,9 @@ class UavLoadsPanel(Panel):
         try:
             w = self.project.wing()
             loads = beam.evaluate_loads(self.project.loads, w.span, w)
-            mass, n, sf, dist = beam.flight_case(self.project.loads)
+            point = self.project.loads.get("case", "flight") == "point"
+            if not point:
+                mass, n, sf, dist = beam.flight_case(self.project.loads)
         except (wing.GeometryError, beam.BeamError) as e:
             draw_error(c, str(e))
             self.err.configure(text=str(e))
@@ -405,6 +472,29 @@ class UavLoadsPanel(Panel):
         b = w.span
         l, r_, base = 56, 30, H - 40
         X = lambda y: l + y * (W - l - r_) / b
+        total = sum(loads.F)
+        M = sum(F * y for F, y in zip(loads.F, loads.y))
+        if point:
+            y, F = loads.y[0], loads.F[0]
+            c.create_line(X(0), base, X(b), base, fill=theme.TEXT, width=4)
+            c.create_line(X(0), base - 6 - (H - 90), X(0), base + 6, fill="#7C3AED", width=2)
+            for k in range(6):                     # hatching of the clamp
+                yy = base - (H - 90) + k * (H - 84) / 6
+                c.create_line(X(0) - 10, yy + 10, X(0), yy, fill="#7C3AED")
+            c.create_line(X(y), 34, X(y), base - 4, fill=LIFT, width=4, arrow="last", arrowshape=(16, 18, 7))
+            c.create_text(X(y) + (-8 if y > 0.6 * b else 8), 40, text=f"F = {fmt(F, 4)} N",
+                          anchor="e" if y > 0.6 * b else "w", fill=LIFT, font=(theme.FAMILY, 11, "bold"))
+            c.create_line(X(0), base + 24, X(y), base + 24, fill=theme.MUTED, arrow="both", arrowshape=(6, 7, 3))
+            c.create_text((X(0) + X(y)) / 2, base + 16, text=f"{y:.3g} m", fill=theme.TEXT, font=(theme.FAMILY, 9))
+            c.create_text(X(0) + 4, 20, text="root (clamp)", anchor="w", fill=theme.TEXT, font=(theme.FAMILY, 9))
+            if y < 0.9 * b:
+                c.create_text(X(b), base + 16, text=f"tip  {b:g} m", anchor="e", fill=theme.TEXT,
+                              font=(theme.FAMILY, 9))
+            self.stat_vars["F"].set(f"{F:.0f} N")
+            self.stat_vars["y"].set("wing tip" if self.tip.value else f"y = {y:.3f} m")
+            self.stat_vars["M"].set(f"{M:.0f} N·m")
+            self.stat_vars["V"].set(f"{total:.0f} N")
+            return
         dy = b / len(loads.y)
         q = [F / dy for F in loads.F]
         qmax = max(q) or 1.0
@@ -420,8 +510,6 @@ class UavLoadsPanel(Panel):
                 c.create_line(X(y), Q(q[i]), X(y), base - 2, fill=LIFT, arrow="last", arrowshape=(6, 7, 3))
         c.create_line(X(0), base, X(b), base, fill=theme.TEXT, width=2)
         c.create_line(X(0), base - 6 - (H - 90), X(0), base + 6, fill="#7C3AED", width=2)
-        total = sum(loads.F)
-        M = sum(F * y for F, y in zip(loads.F, loads.y))
         yc = M / total
         c.create_line(X(yc), 26, X(yc), base, fill="#111827", dash=(3, 2))
         c.create_text(X(yc) + 6, 30, text=f"resultant {fmt(total, 4)} N at y = {yc:.3f} m", anchor="w",

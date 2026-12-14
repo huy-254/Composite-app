@@ -117,7 +117,7 @@ class FinPagesTest(unittest.TestCase):
             self.assertIn("f1 = ", app.panel.freq.cget("text"))
             self.assertEqual(app.project.geometry["mesh"], "coarse")
             # results: solve everything, then every result page again
-            self.assertEqual(app.tree.order, ["airfoil", "fingeo", "finlayup", "plate", "solution", "loads",
+            self.assertEqual(app.tree.order, ["airfoil", "fingeo", "finlayup", "loads", "plate", "solution",
                                               "modal", "modes", "static", "total", "sf"])
             app.select("solution")
             root.update()

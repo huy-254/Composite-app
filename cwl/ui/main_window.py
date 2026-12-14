@@ -95,7 +95,8 @@ class MainWindow:
         self.content = ttk.Frame(right)
         right.add(self.content, weight=1)
         self.explanation = ExplanationPanel(right, theme.mono_font(root))
-        right.add(self.explanation, weight=0)
+        if edition().explanation:
+            right.add(self.explanation, weight=0)
         self.right_pane = right
         self.status = ttk.Label(root, text="Ready", style="Status.TLabel", anchor="w")
         self.status.pack(fill="x", side="bottom")
@@ -138,6 +139,15 @@ class MainWindow:
 
     # ---------- help and errors ----------
     def quick_guide(self):
+        if not edition().explanation:          # no explanation pane: the guide opens in a window of its own
+            win = tk.Toplevel(self.root)
+            win.title("Quick guide")
+            win.geometry("720x460")
+            win.transient(self.root)
+            pane = ExplanationPanel(win, theme.mono_font(self.root))
+            pane.pack(fill="both", expand=True)
+            pane.show(quick_guide_blocks())
+            return
         self.explanation.show(quick_guide_blocks())
         if self.explanation.collapsed:
             self.explanation.toggle()
@@ -335,7 +345,7 @@ class MainWindow:
         self._panel_key = key
         new.pack(fill="both", expand=True)
         shown = str(self.explanation) in self.right_pane.panes()
-        if getattr(new, "SHOW_EXPLANATION", True) != shown:      # some pages have no explanation
+        if (edition().explanation and getattr(new, "SHOW_EXPLANATION", True)) != shown:      # some pages have no explanation
             if shown:
                 self.right_pane.forget(self.explanation)
             else:

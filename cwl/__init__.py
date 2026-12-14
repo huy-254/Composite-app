@@ -30,6 +30,7 @@ class Edition:
     nodes: tuple       # model-tree nodes shown (their plies / laminates included)
     first: str         # node selected when a project opens
     sample: str        # text of the "open the sample" command
+    explanation: bool = True   # explanation pane under the pages (WingStruct: none, the plots get the room)
 
     def has(self, node):
         """True if this edition shows a tree node (ply:… and lam:… follow their parent)."""
@@ -43,7 +44,7 @@ EDITIONS = {
     "laminate": Edition("laminate", "LamiCalc", "Plies and laminates — teaching edition", "LamiCalc",
                         LAMINATE_NODES, "materials", "Open sample plies and laminate"),
     "wing": Edition("wing", "WingStruct", "Wing structure analysis — teaching edition", "WingStruct",
-                    WING_NODES, "airfoil", "Open sample wing"),
+                    WING_NODES, "airfoil", "Open sample wing", explanation=False),
 }
 _current = EDITIONS["full"]
 

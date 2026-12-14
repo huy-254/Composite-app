@@ -32,6 +32,12 @@ FLIGHT_FIELDS = [  # small UAV: key, label, unit, sample value
     ("sf", "Safety factor", "", "1.5"),
 ]
 DISTRIBUTIONS = {"elliptic": "Elliptic", "uniform": "Uniform"}
+CASES = {"flight": "Flight load", "point": "Point load"}
+POINT_FIELDS = [  # point load (small UAV): key, label, unit, sample value
+    ("point_y", "Distance from the root", "m", "1.5"),
+    ("point_F", "Force F", "N", "200"),
+]
+POINT_TYPICAL = (50, 300)   # N: usual range of a test / design point load on a 2-4 m UAV wing
 FLIGHT_POINTS = 50          # point loads that represent the lift distribution of the half wing
 
 
@@ -45,7 +51,8 @@ def default_loads(layout=None):
         return plate.default_loads()    # missile fin: force and centre of pressure (plate model)
     if layout == "uav":
         d = {key: value for key, _, _, value in FLIGHT_FIELDS}
-        d.update(mode="flight", dist="elliptic")
+        d.update(mode="flight", dist="elliptic", case="flight", point_tip="1")
+        d.update({key: value for key, _, _, value in POINT_FIELDS})
         return d
     points = [list(p) for p in SAMPLE_LOADS]
     if layout == "tapered":
@@ -95,7 +102,31 @@ def flight_case(d):
     return v["mass"], v["n"], v["sf"], dist
 
 
+def point_case(d, span):
+    """(y, F) of the UAV point load; raises BeamError naming the field. point_tip = "1": at the wing tip."""
+    F = _num(d.get("point_F", ""), "Force F")
+    if not 0 < F <= 1e5:
+        raise BeamError("Force F: must be greater than 0 (up to 100 000 N)")
+    if d.get("point_tip", "1") == "1":
+        return span, F
+    y = _num(d.get("point_y", ""), "Distance from the root")
+    if not 0 < y <= span + 1e-9:
+        raise BeamError(f"Distance from the root: 0 to {span:g} m (the half span)")
+    return min(y, span), F
+
+
+def _spar_share(wing, x=0.25):
+    """Share of a chordwise point load (at x/c) carried by the front spar."""
+    if wing is None:
+        return 0.8
+    return min(1.0, max(0.0, (wing.rs - x) / (wing.rs - wing.fs)))
+
+
 def evaluate_loads(d, span, wing=None):
+    if d.get("mode") == "flight" and d.get("case", "flight") == "point":
+        # one point force at the quarter chord, applied as it is (design value); the wing's weight is left out
+        y, F = point_case(d, span)
+        return Loads([y], [F], _spar_share(wing), 0.0)
     if d.get("mode") == "flight":
         # lift of the half wing = sf * n * m * g / 2, spread as point loads at the centres of equal strips;
         # it acts at the quarter chord (shared between the spars); the wing's own weight (x n * sf) relieves it
@@ -106,10 +137,7 @@ def evaluate_loads(d, span, wing=None):
             y0, y1 = span * i / FLIGHT_POINTS, span * (i + 1) / FLIGHT_POINTS
             ys.append((y0 + y1) / 2)
             Fs.append(half * lift_share(y0, y1, span, dist))
-        share = 0.8
-        if wing is not None:
-            share = min(1.0, max(0.0, (wing.rs - 0.25) / (wing.rs - wing.fs)))
-        return Loads(ys, Fs, share, n * sf)
+        return Loads(ys, Fs, _spar_share(wing), n * sf)
     mult = _num(d.get("multiplier", "1"), "Load multiplier")
     share = _num(d.get("front_share", "80"), "Front spar share") / 100
     if not 0 <= share <= 1:

@@ -8,7 +8,7 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - G1–G5 xong, trên nhánh `claude/tender-cannon-vx8vi3` (chưa gộp vào `main`, chưa có pull request).
 - GitHub Actions `.github/workflows/build-windows.yml` build bộ cài Windows mỗi lần push
   (3 artifact `AeroCompStudio-windows`, `LamiCalc-windows`, `WingStruct-windows`); publish một Release trên GitHub → workflow gắn file zip vào Release. Phiên Claude không tạo được Release (bị chặn), người dùng tự tạo trên web.
-- Kiểm thử: `python -m unittest discover tests` (73 test; `tests/test_ui.py` mở mọi trang, tự bỏ qua khi không có
+- Kiểm thử: `python -m unittest discover tests` (75 test; `tests/test_ui.py` mở mọi trang, tự bỏ qua khi không có
   màn hình, chạy được với `xvfb-run` trên Linux và chạy trên Windows CI). Selftest: `python app.py --selftest`.
 - 02/12/2026: đợt cải tiến giao diện theo phản hồi chạy thử (ẩn cửa sổ console khi gọi Fortran, Section Viewer
   vẽ đúng hình học + chọn vị trí trên hình chiếu bằng, cánh 3D có profile thật/đúng tỷ lệ, X/Y/Z Deformation,
@@ -46,6 +46,13 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
   Total Deformation, Safety Factor; trang ở `cwl/ui/panels/fin_results.py` (Fin3D trong plots.py; ModeShapesPanel
   có hook _theories/_mode_count/_make_geom/_mode_setup). Cánh mẫu: 1500 N × 1.5, võng 8.07 mm, SF nhỏ nhất 1.27
   (lõi foam cắt gần gốc), f1 = 332 Hz. Flutter chưa làm.
+- 14/12/2026 góp ý giao diện WingStruct: không có khung Explanation (`Edition.explanation=False`; Help › Quick guide
+  mở cửa sổ riêng); Loads là mục cấp 1 trước Beam Model / Plate Model (`tree.tree_nodes`, chỉ WingStruct);
+  tải UAV có 2 trường hợp (`loads["case"]` flight/point): lực tập trung F tại khoảng cách y từ gốc hoặc tick
+  "At the wing tip" (`beam.point_case`, đặt ở 1/4 dây, không cộng trọng lượng cánh, không nhân SF);
+  hệ trục 3D nằm dưới thang màu ở cột phải (Wing3D.fit không chừa góc nữa); Static Analysis / Deformation:
+  dải thông báo nằm bên phải dòng tóm tắt/điều khiển để đồ thị chiếm hết chiều cao; icon mới plate, fingeo
+  (clipped delta), finlayup (tools/make_icons.py).
 
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
 - Kết cấu cánh cố định theo `cross_section_analysis_CW.m` / `main_CW.m` (3 vùng, chỉ xem).

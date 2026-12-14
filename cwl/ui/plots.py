@@ -193,16 +193,17 @@ class Wing3D:
         self._fit_state = ((xl[1] - xl[0], yl[1] - yl[0], zl[1] - zl[0]), pts,
                            (area[2] * w_in, area[3] * h_in), side_in)
         self.fit(ax, view)
-        # legend: full height of the right-hand column; the axis triad sits just left of it
-        legend_box(fig, [1.0 - leg_w + 0.01, 0.03, leg_w - 0.02, 0.94], legend, levels)
+        # right-hand column: the legend at the top, the axis triad under it (bottom right corner)
+        h_px = h_in * fig.dpi
+        bottom = min(0.6, (Triad.SIZE + 10) / max(h_px, 1.0))
+        legend_box(fig, [1.0 - leg_w + 0.01, bottom, leg_w - 0.02, 0.97 - bottom], legend, levels)
         self.legend_px = leg_w * w_in * fig.dpi
         return ax
 
     def fit(self, ax, view=None):
         """Set the view and scale the wing so that it fills the free area without being cut, whatever
         the direction of view (orthographic projection: the drawing scales linearly with the zoom).
-        The corner with the axis triad is kept free: the wing goes either above the triad or to its left,
-        whichever gives the larger picture."""
+        The axis triad is in the legend column, so the whole area left of it is free for the wing."""
         from mpl_toolkits.mplot3d import proj3d
         aspect, (xs, ys, zs), (aw, ah), side = self._fit_state
         w_in, h_in, dpi = self._fig_in
@@ -217,15 +218,8 @@ class Wing3D:
         hy = max((py.max() - py.min()) / 2 / (y1 - y0), 1e-9)
         ox = ((px.max() + px.min()) / 2 - (x0 + x1) / 2) / (x1 - x0)
         oy = ((py.max() + py.min()) / 2 - (y0 + y1) / 2) / (y1 - y0)
-        t = (Triad.SIZE + 16) / dpi                # corner taken by the axis triad (inches)
-        best = None
-        for (bx, by, bw, bh) in ((0.0, t, aw, ah - t), (0.0, 0.0, aw - t, ah)):
-            if bw <= 0.5 or bh <= 0.5:
-                continue
-            scale = min(0.92 * bw / 2 / hx, 0.88 * bh / 2 / hy)       # = zoom * side of the square
-            if best is None or scale > best[0]:
-                best = (scale, bx + bw / 2, by + bh / 2)
-        scale, cx, cy = best
+        scale = min(0.92 * aw / 2 / hx, 0.88 * ah / 2 / hy)       # = zoom * side of the square
+        cx, cy = aw / 2, ah / 2
         zoom = min(scale / side, 6.0)
         # place the square so that the centre of the wing's picture is at the centre of the chosen area
         s_ = side

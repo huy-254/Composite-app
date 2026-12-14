@@ -6,7 +6,7 @@ from tkinter import ttk
 
 from ... import fin, plate
 from .. import theme
-from ..plots import Fin3D, PlotArea
+from ..plots import Fin3D, PlotArea, Triad
 from ..widgets import AutoScrollbar, Banner
 from .base import Panel
 from .fin import draw_body, fin_frame, FIN_LINE
@@ -120,7 +120,7 @@ class FinLoadsPanel(Panel):
     """Normal force, centre of pressure and safety factor of the fin; the linear pressure that results."""
 
     def __init__(self, parent, app):
-        super().__init__(parent, app, "Solution › Loads", scroll=True)
+        super().__init__(parent, app, "Loads", scroll=True)
         d = self.project.loads
         for key, _, _, value in plate.LOAD_FIELDS:
             d.setdefault(key, value)
@@ -333,13 +333,14 @@ class FinStaticPanel(SolvePanel):
     def __init__(self, parent, app):
         super().__init__(parent, app, "Solution › Static Analysis")
         self.add_action("▶ Solve", self.solve, accent=True)
-        self.banner = Banner(self.body)
-        self.banner.place_grid(row=0, column=0, sticky="ew", pady=(0, 8))
+        # the summary and, on its right, the message strip; the plot takes all the height below
         self.summary = ttk.Label(self.body, text="", justify="left")
-        self.summary.grid(row=1, column=0, sticky="nw")
+        self.summary.grid(row=0, column=0, sticky="nw")
+        self.banner = Banner(self.body)
+        self.banner.place_grid(row=0, column=1, sticky="ne", padx=(12, 0))
         self.plot = PlotArea(self.body, figsize=(9, 4))
-        self.plot.grid(row=2, column=0, sticky="nsew", pady=(10, 0))
-        self.body.rowconfigure(2, weight=1)
+        self.plot.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(8, 0))
+        self.body.rowconfigure(1, weight=1)
         self.body.columnconfigure(0, weight=1)
         self.after_shown(self._show)
 
@@ -427,7 +428,8 @@ class FinDeformationPanel(DeformationPanel):
         Z = self.geom.Z0 + W * k
         self.ax = self.geom.draw(fig, self.geom.X0, Z, V, 0.0, float(V.max()),
                                  ("Total Deformation", ["Type: Total Deformation"], "m"), view=self.view)
-        self.triad.place_configure(x=-int(self.geom.legend_px + 4))
+        self.triad.place_configure(x=-int(max(6, (self.geom.legend_px - Triad.SIZE) / 2)))
+        tk.Misc.lift(self.triad)
         self.plot.draw()
 
     def default_explanation(self):

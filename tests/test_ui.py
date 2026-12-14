@@ -123,12 +123,18 @@ class EditionsTest(unittest.TestCase):
             self.assertIn(cwl.edition().name, root.title())
             for node in absent:
                 self.assertFalse(app.tree.exists(node), node)
+            if key == "wing":     # loads before the beam model, no explanation pane on any page
+                order = app.tree.order
+                self.assertEqual(order.index("loads") + 1, order.index("beam"))
+                self.assertEqual(app.tree.nodes["loads"]["parent"], "")
             for node in app.tree.order:
                 app.select(node)
                 end = time.time() + 0.15
                 while time.time() < end:
                     root.update()
                     time.sleep(0.02)
+                if key == "wing":
+                    self.assertNotIn(str(app.explanation), app.right_pane.panes(), node)
             self.assertEqual(errors, [])
         finally:
             root.destroy()

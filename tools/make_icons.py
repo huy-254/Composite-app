@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 S = 64          # drawing size; icons are downsampled to 16 px (18 px for the top-level items)
-TOP = {"materials", "laminates", "geometry", "structure", "beam", "solution"}
+TOP = {"materials", "laminates", "geometry", "structure", "beam", "solution", "plate", "fingeo", "finlayup"}
 INK = (51, 65, 85, 255)          # outline
 
 
@@ -75,6 +75,25 @@ def draw(name):
         d.rectangle([12, 26, 60, 38], fill=rgb("#60A5FA"), outline=INK, width=3)
         for x in (26, 40, 54):
             d.ellipse([x - 4, 28, x + 4, 36], fill=(255, 255, 255, 255), outline=INK, width=2)
+    elif name == "plate":              # plate clamped along one edge (hatched wall), with its mesh
+        d.rectangle([2, 8, 10, 58], fill=rgb("#CBD5E1"), outline=INK, width=3)
+        for y in range(12, 58, 8):
+            d.line([(2, y + 6), (10, y)], fill=INK, width=2)
+        d.polygon([(10, 24), (44, 10), (62, 30), (10, 50)], fill=rgb("#7DD3FC"), outline=INK, width=3)
+        for t in (1 / 3, 2 / 3):                     # mesh lines
+            a = (10 + 34 * t, 24 - 14 * t); b_ = (10 + 52 * t, 50 - 20 * t)
+            d.line([a, b_], fill=rgb("#0369A1"), width=2)
+            c0 = (10, 24 + 26 * t); c1 = (44 + 18 * t, 10 + 20 * t)
+            d.line([c0, c1], fill=rgb("#0369A1"), width=2)
+    elif name == "fingeo":             # clipped delta fin standing on the missile body
+        d.rectangle([2, 52, 62, 60], fill=rgb("#CBD5E1"), outline=INK, width=2)
+        d.polygon([(4, 52), (60, 52), (60, 12), (42, 12)], fill=rgb("#BFDBFE"), outline=rgb("#1D4ED8"), width=3)
+        d.line([(23, 32), (60, 32)], fill=rgb("#93C5FD"), width=2)
+    elif name == "finlayup":           # fin section: foam core (hexagon) inside the woven skin
+        d.polygon([(2, 32), (18, 18), (46, 18), (62, 32), (46, 46), (18, 46)], fill=rgb("#334155"))
+        d.polygon([(10, 32), (21, 23), (43, 23), (54, 32), (43, 41), (21, 41)], fill=rgb("#FDBA74"))
+        for x in range(24, 44, 6):                  # foam cells
+            d.ellipse([x - 2, 30, x + 2, 34], fill=rgb("#EA580C"))
     elif name == "solution":           # coloured bar chart
         for x, h, c in ((8, 22, "#60A5FA"), (24, 34, "#34D399"), (40, 46, "#F59E0B")):
             d.rectangle([x, 58 - h, x + 12, 58], fill=rgb(c), outline=INK, width=3)
@@ -117,7 +136,7 @@ def draw(name):
 
 
 NAMES = ["materials", "laminates", "geometry", "structure", "beam", "solution", "airfoil", "ribs", "section", "viewer",
-         "loads", "modal", "static", "result", "safety", "plydetail", "ply", "laminate"]
+         "loads", "modal", "static", "result", "safety", "plydetail", "ply", "laminate", "plate", "fingeo", "finlayup"]
 
 
 def main():

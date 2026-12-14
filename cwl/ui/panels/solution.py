@@ -4,6 +4,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from ... import edition
 from ... import beam, fin, plate, solvers, wing
 from ...explanations import beam_explanation, modal_explanation, static_explanation
 from .. import theme
@@ -166,7 +167,7 @@ class SolutionPanel(SolvePanel):
 # ---------------------------------------------------------------- Loads
 class LoadsPanel(Panel):
     def __init__(self, parent, app):
-        super().__init__(parent, app, "Solution › Loads", scroll=True)
+        super().__init__(parent, app, "Loads" if edition().key == "wing" else "Solution › Loads", scroll=True)
         self.add_action("Import…", self._import)
         self.add_action("+ Add load", self._add)
         d = self.project.loads
@@ -458,7 +459,7 @@ class ModeShapesPanel(Panel):
                                    font=(theme.FAMILY, 9), padx=8, pady=3)
         self._prep_job = None
         self.triad = Triad(self.screen, lambda el, az: self._view((el, az)))
-        self.triad.place(relx=1.0, rely=1.0, x=-36, y=-8, anchor="se")
+        self.triad.place(relx=1.0, rely=1.0, x=-12, y=-6, anchor="se")
         # drag on the picture to turn the wing (the animation is rendered again when the mouse is released)
         self.screen.bind("<ButtonPress-1>", self._drag_start)
         self.screen.bind("<B1-Motion>", self._drag)
@@ -613,7 +614,8 @@ class ModeShapesPanel(Panel):
         X, Z, ux, uz = self.geom.shape(self.dofs, self.scale * s)
         self.geom.draw(self.fig, X, Z, np.hypot(ux, uz), 0.0, self.vmax, self.legend, view=self.view,
                        lims=self.lims, fit_to=self.extremes)
-        self.triad.place_configure(x=-int(self.geom.legend_px + 4))
+        self.triad.place_configure(x=-int(max(6, (self.geom.legend_px - Triad.SIZE) / 2)))
+        tk.Misc.lift(self.triad)
         self.agg.draw()
         img = Image.frombuffer("RGBA", self.agg.get_width_height(), self.agg.buffer_rgba(), "raw", "RGBA", 0, 1)
         photo = ImageTk.PhotoImage(img)
@@ -667,14 +669,14 @@ class StaticPanel(SolvePanel):
         super().__init__(parent, app, "Solution › Static Analysis")
         self.add_action("Export CSV…", self._export)
         self.add_action("▶ Solve", self.solve, accent=True)
-        self.banner = Banner(self.body)
-        self.banner.place_grid(row=0, column=0, sticky="ew", pady=(0, 6))
-        self.status_banner(self.project.static_status(), "Static analysis")
         self.summary = ttk.Label(self.body, text="", justify="left")
-        self.summary.grid(row=1, column=0, sticky="w", pady=(0, 6))
+        self.summary.grid(row=0, column=0, sticky="nw", pady=(0, 6))
+        self.banner = Banner(self.body)
+        self.banner.place_grid(row=0, column=1, sticky="ne", padx=(12, 0))
+        self.status_banner(self.project.static_status(), "Static analysis")
         self.plot = PlotArea(self.body, figsize=(10, 5))
-        self.plot.grid(row=2, column=0, sticky="nsew")
-        self.body.rowconfigure(2, weight=1)
+        self.plot.grid(row=1, column=0, columnspan=2, sticky="nsew")
+        self.body.rowconfigure(1, weight=1)
         self.body.columnconfigure(0, weight=1)
         self.after_shown(self._show)
 
@@ -751,11 +753,11 @@ class DeformationPanel(SolvePanel):
         super().__init__(parent, app, f"Solution › Static Analysis › {self.TITLES[direction]}")
         self.direction = direction
         self.add_action("▶ Solve", self.solve, accent=True)
-        self.banner = Banner(self.body)
-        self.banner.place_grid(row=0, column=0, sticky="ew", pady=(0, 6))
-        self.status_banner(self.project.static_status(), "Static analysis")
         top = ttk.Frame(self.body)
         top.grid(row=1, column=0, sticky="ew", pady=(0, 4))
+        self.banner = Banner(top)           # message strip on the right of the controls: the plot keeps the height
+        self.banner.pack(side="right")
+        self.status_banner(self.project.static_status(), "Static analysis")
         self.theory = tk.StringVar(value="timo")
         self.scale = tk.StringVar(value="1")
         ths = [t for t in ("eb", "timo") if self.project.static and t in self.project.static]
@@ -775,7 +777,7 @@ class DeformationPanel(SolvePanel):
         self.view = ISO_VIEW
         if self.plot.figure is not None:
             self.triad = Triad(self.plot, self._set_view)
-            self.triad.place(relx=1.0, rely=1.0, x=-36, y=-8, anchor="se")
+            self.triad.place(relx=1.0, rely=1.0, x=-12, y=-6, anchor="se")
             self.plot.figure.canvas.mpl_connect("motion_notify_event", self._mouse_rotated)
             self.plot.figure.canvas.mpl_connect("button_release_event", self._mouse_released)
             ttk.Label(self.body, text="Drag to rotate. Click an axis of the triad to look "
@@ -830,7 +832,8 @@ class DeformationPanel(SolvePanel):
         name = {"total": "Total Deformation", "X": "X Deformation", "Y": "Y Deformation", "Z": "Z Deformation"}[d]
         typ = "Total Deformation" if d == "total" else f"Directional Deformation ({d} Axis)"
         self.ax = self.geom.draw(fig, X, Z, V, vmin, vmax, (name, [f"Type: {typ}"], "m"), view=self.view)
-        self.triad.place_configure(x=-int(self.geom.legend_px + 4))
+        self.triad.place_configure(x=-int(max(6, (self.geom.legend_px - Triad.SIZE) / 2)))
+        tk.Misc.lift(self.triad)
         self.plot.draw()
 
     def _set_view(self, elev, azim):

@@ -2,7 +2,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from ... import wing, edition
+from ... import wing
 from .. import theme
 from ..widgets import FormGrid, fmt, AutoScrollbar, ScrollFrame
 from .base import Panel
