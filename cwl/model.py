@@ -354,8 +354,23 @@ class Project:
             self.run_section_analysis()
         return self.section["rows"]
 
+    def fin_level(self):
+        from . import plate
+        level = self.geometry.get("mesh", "medium")
+        return level if level in plate.MESHES else "medium"
+
+    def fin_loads(self):
+        """Evaluated loads of the missile fin; raises fin.FinError / plate.PlateError."""
+        from . import plate
+        return plate.evaluate_loads(self.loads, self.fin())
+
     def run_modal(self):
-        """Modal analysis with the selected beam theories (runs the section analysis if needed)."""
+        """Modal analysis with the selected beam theories (runs the section analysis if needed); a missile
+        fin: plate model."""
+        if self.is_fin:
+            from . import plate
+            self.modal = {"_sig": self.modal_signature(), "fin": plate.modal_analysis(self.fin(), self.fin_level())}
+            return self.modal
         theory, nmodes = beam.evaluate_settings(self.beam)
         rows = self._current_section()
         w = self.wing()
@@ -366,6 +381,12 @@ class Project:
         return res
 
     def run_static(self):
+        if self.is_fin:
+            from . import plate
+            f = self.fin()
+            self.static = {"_sig": self.static_signature(),
+                           "fin": plate.static_analysis(f, self.fin_level(), plate.evaluate_loads(self.loads, f))}
+            return self.static
         rows = self._current_section()
         w = self.wing()
         loads = beam.evaluate_loads(self.loads, w.span, w)

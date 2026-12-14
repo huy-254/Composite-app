@@ -49,6 +49,12 @@ FIN_NODES = [
     ("finlayup", "", "Fin Layup", "structure"),
     ("plate", "", "Plate Model", "beam"),
     ("solution", "", "Solution", "solution"),
+    ("loads", "solution", "Loads", "loads"),
+    ("modal", "solution", "Modal Analysis", "modal"),
+    ("modes", "modal", "Mode Shapes", "result"),
+    ("static", "solution", "Static Analysis", "static"),
+    ("total", "static", "Total Deformation", "result"),
+    ("sf", "static", "Safety Factor", "safety"),
 ]
 
 
@@ -63,7 +69,19 @@ def node_statuses(project):
             geo = "ok"
         except fin.FinError:
             geo = "error"
-        return {"airfoil": geo, "fingeo": geo, "finlayup": geo, "plate": geo, "solution": "solve"}
+        from .. import plate
+        try:
+            project.fin_loads()
+            loads = "ok"
+        except (fin.FinError, plate.PlateError):
+            loads = "error"
+        out = {"airfoil": geo, "fingeo": geo, "finlayup": geo, "plate": geo, "loads": loads}
+        for n in ("modal", "modes"):
+            out[n] = solve(project.modal_status()) if geo == "ok" else "error"
+        for n in ("static", "total", "sf"):
+            out[n] = solve(project.static_status()) if loads == "ok" else "error"
+        out["solution"] = "ok" if out["modal"] == out["static"] == "ok" else "solve"
+        return out
     out = {}
     for p in project.plies:
         out[f"ply:{p.id}"] = solve(p.status())

@@ -4,14 +4,14 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from ... import beam, solvers, wing
+from ... import beam, fin, plate, solvers, wing
 from ...explanations import beam_explanation, modal_explanation, static_explanation
 from .. import theme
 from ..plots import COLORS, HAVE_MPL, ISO_VIEW, PlotArea, Triad, Wing3D, play_icon
 from ..widgets import Banner, FormGrid, AutoScrollbar
 from .base import Panel
 
-ERRORS = (beam.BeamError, wing.GeometryError, solvers.SolverError)
+ERRORS = (beam.BeamError, wing.GeometryError, solvers.SolverError, fin.FinError, plate.PlateError)
 THEORY_LABEL = beam.THEORIES
 
 
@@ -403,6 +403,7 @@ class ModeShapesPanel(Panel):
     even though one 3D rendering takes a few tenths of a second."""
     FRAMES = 24          # frames per period; sin() repeats, so only 13 different images are rendered
     DELAY = 45           # ms between frames
+    SOLVE_HINT = "Solve the modal analysis first (Modal Analysis › Frequencies › ▶ Solve)."
 
     def __init__(self, parent, app):
         super().__init__(parent, app, "Solution › Modal Analysis › Mode Shapes")
@@ -412,7 +413,7 @@ class ModeShapesPanel(Panel):
         self.msg = ttk.Label(self.body, text="", style="Warn.TLabel")
         self._job = self._resize_job = None
         if not res or self.project.modal_status() == "not calculated":
-            self.msg.configure(text="Solve the modal analysis first (Modal Analysis › Frequencies › ▶ Solve).")
+            self.msg.configure(text=self.SOLVE_HINT)
             self.msg.pack(anchor="w")
             self.res = None
             return
@@ -420,14 +421,14 @@ class ModeShapesPanel(Panel):
             self.msg.configure(text="Inputs changed since the last solve — these are the old results.")
             self.msg.pack(anchor="w", pady=(0, 6))
         self.res = res
-        self.ths = [t for t in ("eb", "timo") if t in res]
+        self.ths = self._theories(res)
         ttk.Label(top, text="Mode").pack(side="left")
-        n = len(res[self.ths[0]])
+        n = self._mode_count()
         self.mode = tk.IntVar(value=min(getattr(app, "selected_mode", 0), n - 1) + 1)
         sp = ttk.Spinbox(top, from_=1, to=n, textvariable=self.mode, width=4, command=self._new_mode)
         sp.pack(side="left", padx=6)
         sp.bind("<Return>", lambda e: self._new_mode())
-        self.theory = tk.StringVar(value=self.ths[-1])
+        self.theory = tk.StringVar(value=self.ths[-1] if self.ths else "")
         if len(self.ths) > 1:
             for t in self.ths:
                 ttk.Radiobutton(top, text=THEORY_LABEL[t], value=t, variable=self.theory,
@@ -463,7 +464,7 @@ class ModeShapesPanel(Panel):
         self.screen.bind("<B1-Motion>", self._drag)
         self.screen.bind("<ButtonRelease-1>", self._drag_end)
         self.screen.configure(cursor="fleur")
-        self.geom = Wing3D(self.project.section["rows"], self.project.wing().airfoil)
+        self.geom = self._make_geom()
         self.playing = True
         self.frame = self.FRAMES // 4          # start at the largest deflection
         self.view = ISO_VIEW
@@ -552,11 +553,35 @@ class ModeShapesPanel(Panel):
     def _ready(self):
         return all(v in self.cache for v in self._phases())
 
+    # ------------------------------------------------------------ the results shown (beam model of the wing)
+    def _theories(self, res):
+        return [t for t in ("eb", "timo") if t in res]
+
+    def _mode_count(self):
+        return len(self.res[self.ths[0]])
+
+    def _make_geom(self):
+        return Wing3D(self.project.section["rows"], self.project.wing().airfoil)
+
     def _new_mode(self):
         if self.res is None:
             return
-        n = len(self.res[self.ths[0]])
+        n = self._mode_count()
         k = min(max(int(self.mode.get()) - 1, 0), n - 1)
+        self._mode_setup(k)
+        import numpy as np
+        Xp, Zp, ux, uz = self.geom.shape(self.dofs, self.scale)
+        Xm, Zm, _, _ = self.geom.shape(self.dofs, -self.scale)
+        self.vmax = float(np.hypot(ux, uz).max()) or 1e-12
+        self.lims = self.geom.limits(np.concatenate([Xp, Xm]), np.concatenate([Zp, Zm]))
+        self.extremes = [(Xp, Zp), (Xm, Zm)]
+        self.explain(self._mode_text)
+        self._restart_frames()
+        if self.playing and self._job is None:
+            self._job = self.after(self.DELAY, self._tick)
+
+    def _mode_setup(self, k):
+        """Sets dofs, legend, scale, the title and the explanation of mode k."""
         m = self.res[self.theory.get()][k]
         self.dofs = beam.mirror_mode(m)
         self.legend = (f"Mode {k + 1}", ["Type: Total Deformation", f"Frequency: {m['f']:.3f} Hz"], "scaled")
@@ -565,13 +590,6 @@ class ModeShapesPanel(Panel):
         wmax = max(max(abs(w), abs(u)) for w, _, u in self.dofs) or 1.0
         pmax = max(abs(p) for _, p, _ in self.dofs) or 1.0
         self.scale = min(0.1 * span / wmax, math.radians(30) / pmax)
-        # fixed colour scale and axis limits for the whole period
-        import numpy as np
-        Xp, Zp, ux, uz = self.geom.shape(self.dofs, self.scale)
-        Xm, Zm, _, _ = self.geom.shape(self.dofs, -self.scale)
-        self.vmax = float(np.hypot(ux, uz).max()) or 1e-12
-        self.lims = self.geom.limits(np.concatenate([Xp, Xm]), np.concatenate([Zp, Zm]))
-        self.extremes = [(Xp, Zp), (Xm, Zm)]
         self.title.configure(text=f"{m['f']:.3f} Hz  ·  {'symmetric' if m['symmetry'] == 'sym' else 'antisymmetric'}"
                                   f"  ·  {m['kind']}")
         self._mode_text = ([("h", f"Mode {k + 1}: {m['f']:.3f} Hz ({THEORY_LABEL[self.theory.get()]})"),
@@ -581,10 +599,6 @@ class ModeShapesPanel(Panel):
                       ("p", "The wing is drawn at its true proportions with the real airfoil. The amplitude of "
                             "a mode shape is arbitrary: it is scaled so that the largest displacement is 10 % of "
                             "the half span (or the largest twist 30°). Colour = total displacement.")])
-        self.explain(self._mode_text)
-        self._restart_frames()
-        if self.playing and self._job is None:
-            self._job = self.after(self.DELAY, self._tick)
 
     # ------------------------------------------------------------ rendering
     def _image(self, s):

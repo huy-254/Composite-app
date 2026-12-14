@@ -236,6 +236,67 @@ class Wing3D:
         return zoom
 
 
+class Fin3D(Wing3D):
+    """Missile fin drawn like Wing3D (real airfoil, true proportions, x towards the leading edge, y along the
+    span, z normal to the fin). The deformed shape follows the deflection w of the plate model, interpolated
+    on the structured mesh (rows of nodes along the chord)."""
+
+    def __init__(self, f, m, n_profile=48, n_span=40):
+        import numpy as np
+        from ..wing import section_outline
+        prof = np.array(section_outline(f.airfoil, n_profile // 2 + 1))
+        self.f, self.m = f, m
+        self.y = np.linspace(0.0, f.span, n_span + 1)
+        c = np.array([f.chord(y) for y in self.y])
+        x_le = np.array([f.x_le(y) for y in self.y])
+        self.u = prof[:, 0]
+        self.X0 = -(x_le[None, :] + prof[:, 0:1] * c[None, :])
+        self.Z0 = prof[:, 1:2] * c[None, :]
+        self.Y = np.repeat(self.y[None, :], len(prof), axis=0)
+        # mesh rows: (y, chord fractions, node indices)
+        rows = {}
+        for k, (x, y) in enumerate(m["nodes"]):
+            rows.setdefault(round(y, 12), []).append(k)
+        self.rows = []
+        for y in sorted(rows):
+            ks = sorted(rows[y], key=lambda k: m["nodes"][k][0])
+            ch = f.chord(y)
+            us = [0.0] if len(ks) == 1 or ch <= 1e-12 else [(m["nodes"][k][0] - f.x_le(y)) / ch for k in ks]
+            self.rows.append((y, np.array(us), ks))
+
+    def deflection(self, w):
+        """Deflection of every surface point from the nodal deflections w."""
+        import numpy as np
+        w = np.asarray(w, dtype=float)
+        ry = np.array([r[0] for r in self.rows])
+        on_row = []
+        for y, us, ks in self.rows:
+            if len(ks) == 1:
+                on_row.append(np.full(len(self.u), w[ks[0]]))
+            else:
+                on_row.append(np.interp(self.u, us, w[ks]))
+        on_row = np.array(on_row)                         # (rows, profile points)
+        W = np.empty_like(self.X0)
+        for j, y in enumerate(self.y):
+            i = min(max(np.searchsorted(ry, y) - 1, 0), len(ry) - 2)
+            t = (y - ry[i]) / (ry[i + 1] - ry[i])
+            W[:, j] = (1 - t) * on_row[i] + t * on_row[i + 1]
+        return W
+
+    def shape(self, dofs, scale=1.0):
+        """dofs: [w bx by] of every node. Returns X, Z, ux, uz (only the deflection is drawn)."""
+        import numpy as np
+        W = self.deflection([d[0] for d in dofs]) * scale
+        return self.X0, self.Z0 + W, np.zeros_like(W), W
+
+    def limits(self, X, Z):
+        span = float(self.y.max())
+        xm, zm = (X.max() + X.min()) / 2, (Z.max() + Z.min()) / 2
+        xr = max(float(X.max() - X.min()) * 1.1, 0.15 * span)
+        zr = max(float(Z.max() - Z.min()) * 1.15, 0.10 * span)
+        return (xm - xr / 2, xm + xr / 2), (-0.02 * span, 1.02 * span), (zm - zr / 2, zm + zr / 2)
+
+
 def gradient_color(frac):
     """Background colour at a height `frac` of the view (0 = bottom, 1 = top): light blue at the top,
     fading to white towards the bottom, as in ANSYS."""

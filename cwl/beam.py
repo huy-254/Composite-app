@@ -41,7 +41,8 @@ def default_loads(layout=None):
     from . import edition
     layout = layout or ("uav" if edition().key == "wing" else "full")
     if layout == "fin":
-        return {"mode": "fin"}          # missile fin: loads of the plate model (later stage)
+        from . import plate
+        return plate.default_loads()    # missile fin: force and centre of pressure (plate model)
     if layout == "uav":
         d = {key: value for key, _, _, value in FLIGHT_FIELDS}
         d.update(mode="flight", dist="elliptic")

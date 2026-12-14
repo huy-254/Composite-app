@@ -66,7 +66,7 @@ class FinProjectTest(unittest.TestCase):
     def test_new_and_saved(self):
         p = model.new_project("fin")
         self.assertTrue(p.is_fin)
-        self.assertEqual(p.loads, {"mode": "fin"})
+        self.assertEqual(p.loads, __import__("cwl.plate").plate.default_loads())
         with self.assertRaises(wing.GeometryError):
             p.wing()
         q = model.Project.from_dict(p.to_dict())
@@ -101,7 +101,6 @@ class FinPagesTest(unittest.TestCase):
             root.report_callback_exception = lambda exc, val, tb: errors.append(f"{exc.__name__}: {val}")
             app._set_project(model.sample_project("fin"))
             root.update()
-            self.assertEqual(app.tree.order, ["airfoil", "fingeo", "finlayup", "plate", "solution"])
             self.assertEqual(app.tree.nodes["finlayup"]["status"], "ok")
             for node in app.tree.order:
                 app.select(node)
@@ -117,6 +116,24 @@ class FinPagesTest(unittest.TestCase):
             root.update()
             self.assertIn("f1 = ", app.panel.freq.cget("text"))
             self.assertEqual(app.project.geometry["mesh"], "coarse")
+            # results: solve everything, then every result page again
+            self.assertEqual(app.tree.order, ["airfoil", "fingeo", "finlayup", "plate", "solution", "loads",
+                                              "modal", "modes", "static", "total", "sf"])
+            app.select("solution")
+            root.update()
+            app.panel.solve_all()
+            self.assertEqual(app.tree.nodes["sf"]["status"], "ok")
+            for node in ("modal", "modes", "static", "total", "sf", "loads"):
+                app.select(node)
+                end = time.time() + 0.4
+                while time.time() < end:
+                    root.update()
+                    time.sleep(0.02)
+            app.select("loads")
+            app.panel.vars["N"].set("x")
+            app.refresh_marks()
+            self.assertEqual(app.tree.nodes["sf"]["status"], "error")
+            app.panel.vars["N"].set("1500")
             # a layup that does not fit marks the fin nodes red
             app.select("finlayup")
             app.panel.var.set("10")

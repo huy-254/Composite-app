@@ -8,7 +8,7 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - G1–G5 xong, trên nhánh `claude/tender-cannon-vx8vi3` (chưa gộp vào `main`, chưa có pull request).
 - GitHub Actions `.github/workflows/build-windows.yml` build bộ cài Windows mỗi lần push
   (3 artifact `AeroCompStudio-windows`, `LamiCalc-windows`, `WingStruct-windows`); publish một Release trên GitHub → workflow gắn file zip vào Release. Phiên Claude không tạo được Release (bị chặn), người dùng tự tạo trên web.
-- Kiểm thử: `python -m unittest discover tests` (68 test; `tests/test_ui.py` mở mọi trang, tự bỏ qua khi không có
+- Kiểm thử: `python -m unittest discover tests` (73 test; `tests/test_ui.py` mở mọi trang, tự bỏ qua khi không có
   màn hình, chạy được với `xvfb-run` trên Linux và chạy trên Windows CI). Selftest: `python app.py --selftest`.
 - 02/12/2026: đợt cải tiến giao diện theo phản hồi chạy thử (ẩn cửa sổ console khi gọi Fortran, Section Viewer
   vẽ đúng hình học + chọn vị trí trên hình chiếu bằng, cánh 3D có profile thật/đúng tỷ lệ, X/Y/Z Deformation,
@@ -36,8 +36,16 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
   lõi foam, cắt ngang d²/(c/Gc + 2s/Gw); chỗ mỏng hơn 2 vỏ là woven đặc), mức lưới ở `geometry["mesh"]`.
   Đối chiếu (`tests/test_plate.py`): tấm vuông công-xôn λ = 3.471, 8.506, 21.28, 27.20, 30.95 (sai < 1.2 %),
   dải dài = dầm (tần số, độ võng đầu < 0.2 %). Cánh mẫu Medium: 332, 823, 897, 1317 Hz, khối lượng lưới 114 g.
-  Trang Plate Model: chọn lưới, hình lưới tô theo D11, nút ngàm, Quick check 4 tần số. Bước 4 (tải N, x_cp, y_cp,
-  SF; kết quả, mode, Tsai-Hill) chưa làm.
+  Trang Plate Model: chọn lưới, hình lưới tô theo D11, nút ngàm, Quick check 4 tần số.
+- Bước 4 (cánh tên lửa): `plate.LOAD_FIELDS` (N, x_cp, y_cp mm, SF; tick "At the area centroid" mặc định),
+  áp suất tuyến tính trên phần tử có hợp lực N·SF đặt tại CP (`pressure_field`), `modal_analysis` (6 mode, tên
+  1st/2nd bending/torsion), `static_analysis` (độ võng, SF từng phần tử). Bền: mỗi lớp woven = 2 lớp UD ±45°,
+  ε = z·κ tại mặt ngoài từng lớp, Tsai-Hill f (như section.f90, SF = 1/f); lõi foam τ = Q/d so với 0.93 MPa, chỉ
+  tính khi lõi ≥ 2 lớp vỏ (sát mép là tấm vải). Project.run_modal/run_static rẽ nhánh khi is_fin, kết quả ở
+  `modal["fin"]`, `static["fin"]`. Cây fin: Solution › Loads, Modal Analysis › Mode Shapes, Static Analysis ›
+  Total Deformation, Safety Factor; trang ở `cwl/ui/panels/fin_results.py` (Fin3D trong plots.py; ModeShapesPanel
+  có hook _theories/_mode_count/_make_geom/_mode_setup). Cánh mẫu: 1500 N × 1.5, võng 8.07 mm, SF nhỏ nhất 1.27
+  (lõi foam cắt gần gốc), f1 = 332 Hz. Flutter chưa làm.
 
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
 - Kết cấu cánh cố định theo `cross_section_analysis_CW.m` / `main_CW.m` (3 vùng, chỉ xem).

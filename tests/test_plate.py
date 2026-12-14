@@ -93,3 +93,63 @@ class FinPlateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FinLoadsTest(unittest.TestCase):
+    def setUp(self):
+        self.prj = model.sample_project("fin")
+        self.f = self.prj.fin()
+
+    def test_pressure_resultant(self):
+        """The linear pressure adds up to N·SF acting at the centre of pressure."""
+        d = dict(self.prj.loads, centroid="0", x_cp="200", y_cp="60")
+        loads = plate.evaluate_loads(d, self.f)
+        m = plate.mesh(self.f, "medium")
+        p = plate.pressure_field(m, loads)
+        F = Fx = Fy = 0.0
+        for v, e in zip(p, m["elements"]):
+            (x, y), a = plate.element_centre(m, e)
+            F += v * a
+            Fx += v * a * x
+            Fy += v * a * y
+        self.assertAlmostEqual(F, 1500 * 1.5, delta=1e-6 * F)
+        self.assertAlmostEqual(Fx / F, 0.200, delta=1e-9)
+        self.assertAlmostEqual(Fy / F, 0.060, delta=1e-9)
+
+    def test_load_errors(self):
+        for bad in ({"N": "abc"}, {"N": "-5"}, {"sf": "0.5"}, {"centroid": "0", "x_cp": "10", "y_cp": "190"}):
+            with self.assertRaises(plate.PlateError):
+                plate.evaluate_loads(dict(self.prj.loads, **bad), self.f)
+
+    def test_static_and_strength(self):
+        self.prj.run_static()
+        res = self.prj.static["fin"]
+        self.assertEqual(self.prj.static_status(), "ok")
+        self.assertAlmostEqual(res["w_max"], 8.07e-3, delta=0.2e-3)
+        sf, k, where = res["min"]
+        self.assertAlmostEqual(sf, 1.27, delta=0.05)
+        # twice the load: deflection and failure indices double (linear model)
+        self.prj.loads["N"] = "3000"
+        self.prj.run_static()
+        res2 = self.prj.static["fin"]
+        self.assertAlmostEqual(res2["w_max"], 2 * res["w_max"], delta=1e-9)
+        self.assertAlmostEqual(res2["min"][0], sf / 2, delta=1e-9)
+        items = plate.element_strength(self.f, res["mesh"], k, res["strains"][k])
+        self.assertEqual(len(items), 4 * self.f.n_woven + 1)       # 2 faces x (+45, -45) x n, + the core
+
+    def test_ply_stress_rotation(self):
+        """Pure curvature kx: at +45° and -45° the ply stresses sigma1 and sigma2 are equal, tau12 opposite."""
+        a = plate.ply_stresses((1.0, 0.0, 0.0), 0.01, 45.0)
+        b = plate.ply_stresses((1.0, 0.0, 0.0), 0.01, -45.0)
+        self.assertAlmostEqual(a[0], b[0])
+        self.assertAlmostEqual(a[1], b[1])
+        self.assertAlmostEqual(a[2], -b[2])
+
+    def test_modal_project(self):
+        self.prj.run_modal()
+        modes = self.prj.modal["fin"]["modes"]
+        self.assertEqual(len(modes), plate.N_MODES)
+        self.assertEqual(modes[0]["kind"], "1st bending")
+        self.assertEqual(self.prj.modal_status(), "ok")
+        self.prj.geometry["mesh"] = "coarse"
+        self.assertEqual(self.prj.modal_status(), "inputs changed")

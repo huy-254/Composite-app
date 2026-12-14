@@ -206,3 +206,244 @@ def mesh_mass(m):
         area = abs((x1 * y2 - x2 * y1) + (x2 * y3 - x3 * y2) + (x3 * y4 - x4 * y3) + (x4 * y1 - x1 * y4)) / 2
         total += area * p["rhoh"]
     return total
+
+
+# ---------------------------------------------------------------- loads (user input)
+LOAD_FIELDS = [  # key, label, unit, sample value
+    ("N", "Normal force N", "N", "1500"),
+    ("x_cp", "x_cp", "mm", "191.7"),
+    ("y_cp", "y_cp", "mm", "83.3"),
+    ("sf", "Safety factor", "", "1.5"),
+]
+N_MODES = 6
+
+
+def default_loads():
+    d = {key: value for key, _, _, value in LOAD_FIELDS}
+    d.update(mode="fin", centroid="1")
+    return d
+
+
+def centroid(f):
+    """Area centroid (x, y) of the fin planform (m), x from the root leading edge."""
+    pts = f.corners()
+    a = cx = cy = 0.0
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+        c = x0 * y1 - x1 * y0
+        a += c
+        cx += (x0 + x1) * c
+        cy += (y0 + y1) * c
+    return cx / (3 * a), cy / (3 * a)
+
+
+def inside(f, x, y):
+    if not 0.0 <= y <= f.span:
+        return False
+    return f.x_le(y) <= x <= f.x_le(y) + f.chord(y)
+
+
+class FinLoads:
+    """Evaluated fin loads: N (N), centre of pressure x_cp, y_cp (m), safety factor sf."""
+
+    def __init__(self, N, x_cp, y_cp, sf, at_centroid):
+        self.N, self.x_cp, self.y_cp, self.sf, self.at_centroid = N, x_cp, y_cp, sf, at_centroid
+
+    @property
+    def design(self):
+        return self.N * self.sf
+
+
+def evaluate_loads(d, f):
+    """Check the load inputs; raises PlateError. With 'centroid' ticked the centre of pressure is the area
+    centroid of the fin (supersonic flow: the lift is spread almost evenly over the fin)."""
+    d = {**default_loads(), **(d or {})}             # a fin saved before the loads existed: sample values
+
+    def num(key, label):
+        try:
+            return float(str(d.get(key, "")).replace(",", "."))
+        except ValueError:
+            raise PlateError(f"{label}: enter a number") from None
+
+    N = num("N", "Normal force N")
+    if not 0 < N <= 1e6:
+        raise PlateError("Normal force N: enter a value above 0 (N)")
+    sf = num("sf", "Safety factor")
+    if not 1.0 <= sf <= 5.0:
+        raise PlateError("Safety factor: enter a value from 1 to 5")
+    at_c = str(d.get("centroid", "1")) == "1"
+    if at_c:
+        x, y = centroid(f)
+    else:
+        x, y = num("x_cp", "x_cp") / 1000, num("y_cp", "y_cp") / 1000
+        if not inside(f, x, y):
+            raise PlateError("The centre of pressure must lie on the fin (x_cp from the root leading edge, "
+                             "y_cp from the root, in mm)")
+    return FinLoads(N, x, y, sf, at_c)
+
+
+def pressure_field(m, loads):
+    """Linear pressure p = a + b·x + c·y on the elements (Pa), whose resultant is the design force N·SF
+    acting at the centre of pressure. Returns the pressure of every element."""
+    M = [[0.0] * 3 for _ in range(3)]
+    for e in m["elements"]:
+        (x, y), area = element_centre(m, e)
+        v = (1.0, x, y)
+        for i in range(3):
+            for j in range(3):
+                M[i][j] += area * v[i] * v[j]
+    F = loads.design
+    rhs = [F, F * loads.x_cp, F * loads.y_cp]
+    a, b, c = _solve3(M, rhs)
+    return [a + b * x + c * y for (x, y), _ in (element_centre(m, e) for e in m["elements"])]
+
+
+def element_centre(m, e):
+    """Centroid and area of an element (quadrilateral or triangle)."""
+    pts = [m["nodes"][k] for k in e]
+    if e[2] == e[3]:
+        pts = pts[:3]
+    a = cx = cy = 0.0
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+        c = x0 * y1 - x1 * y0
+        a += c
+        cx += (x0 + x1) * c
+        cy += (y0 + y1) * c
+    return (cx / (3 * a), cy / (3 * a)), abs(a) / 2
+
+
+def _solve3(A, b):
+    A = [row[:] + [v] for row, v in zip(A, b)]
+    for i in range(3):
+        p = max(range(i, 3), key=lambda r: abs(A[r][i]))
+        A[i], A[p] = A[p], A[i]
+        for r in range(3):
+            if r != i:
+                k = A[r][i] / A[i][i]
+                A[r] = [x - k * y for x, y in zip(A[r], A[i])]
+    return [A[i][3] / A[i][i] for i in range(3)]
+
+
+# ---------------------------------------------------------------- strength
+def ply_strengths():
+    """(X tension, X compression, Y tension, Y compression, S) of the UD ply (Pa) the woven plies are
+    made of, and the shear strength of the foam (Pa)."""
+    p, _ = wing.ud_ply()
+    ud_str = tuple(p[k] * 1e6 for k in ("sLc_tens", "sLc_compr", "sTc_tens", "sTc_compr", "sLTc"))
+    return ud_str, wing.CORE_STRENGTHS[4]
+
+
+def tsai_hill(sig, st):
+    s1, s2, t12 = sig
+    X = st[0] if s1 > 0 else st[1]
+    Y = st[2] if s2 > 0 else st[3]
+    return math.sqrt((s1 / X) ** 2 - s1 * s2 / X ** 2 + (s2 / Y) ** 2 + (t12 / st[4]) ** 2)
+
+
+def ply_stresses(kappa, z, angle):
+    """Stresses (sigma1, sigma2, tau12) in the ply axes of a ±45 sub-ply at height z, for the curvatures
+    kappa = (kx, ky, kxy): strain = z·kappa."""
+    E1, E2, G12, nu12 = ud()
+    ex, ey, gxy = (z * k for k in kappa)
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    e1 = c * c * ex + s * s * ey + c * s * gxy
+    e2 = s * s * ex + c * c * ey - c * s * gxy
+    g12 = -2 * c * s * ex + 2 * c * s * ey + (c * c - s * s) * gxy
+    nu21 = nu12 * E2 / E1
+    d = 1 - nu12 * nu21
+    return (E1 / d * (e1 + nu21 * e2), E2 / d * (e2 + nu12 * e1), G12 * g12)
+
+
+def element_plies(depth, n_woven):
+    """Sub-plies of the skin on both faces: list of (label, angle, z at the outer side of the ply), the
+    outer side being the most strained. Where the fin is woven plies only, the two outer surfaces."""
+    h = max(depth, MIN_DEPTH)
+    t = fin_model.WOVEN_T / 2
+    s = n_woven * fin_model.WOVEN_T
+    out = []
+    if h - 2 * s > 1e-9:
+        for k, a in enumerate([45.0, -45.0] * n_woven):
+            w = k // 2 + 1
+            out.append((f"upper woven ply {w} ({a:+.0f}°)", a, h / 2 - k * t))
+            out.append((f"lower woven ply {w} ({a:+.0f}°)", a, -(h / 2 - k * t)))
+    else:
+        for a in (45.0, -45.0):
+            out.append((f"upper surface ({a:+.0f}°)", a, h / 2))
+            out.append((f"lower surface ({a:+.0f}°)", a, -h / 2))
+    return out
+
+
+def element_strength(f, m, k, strain, st=None):
+    """Failure indices at element k: list of (label, index, stresses) of every sub-ply (Tsai-Hill) and of the
+    foam core (transverse shear stress / shear strength). SF = 1 / largest index."""
+    st = st or ply_strengths()
+    ud_str, core_s = st
+    (x, y), _ = element_centre(m, m["elements"][k])
+    depth = f.depth(x, y)
+    kappa, gam = strain[:3], strain[3:5]
+    out = []
+    for label, a, z in element_plies(depth, f.n_woven):
+        sig = ply_stresses(kappa, z, a)
+        out.append((label, tsai_hill(sig, ud_str), sig))
+    p = local_section(depth, f.n_woven)                     # the section at the element centre
+    if p["core"] >= 2 * f.skin():       # sandwich (core at least as thick as the two skins): core shear
+        # stress Q / d; where the core is a thin sliver near an edge the faces carry the shear
+        Sxx = p["S"][0][0]
+        q = math.hypot(Sxx * gam[0], Sxx * gam[1])           # transverse shear force per width (N/m)
+        tau = q / (p["core"] + f.n_woven * fin_model.WOVEN_T)
+        out.append(("foam core (shear)", tau / core_s, (0.0, 0.0, tau)))
+    return out
+
+
+# ---------------------------------------------------------------- analyses
+def modal_analysis(f, level, n_modes=N_MODES):
+    """Frequencies (Hz), mode shapes and the share of bending / torsion of each mode."""
+    m = mesh(f, level)
+    r = run_plate(m["nodes"], m["fixed"], m["elements"], m["props"], "modal", n_modes)
+    modes = []
+    for k, lam in enumerate(r["lam"]):
+        shape = r["modes"][k]
+        wmax = max((abs(v[0]) for v in shape), default=0.0) or 1.0
+        modes.append({"f": math.sqrt(max(lam, 0.0)) / (2 * math.pi), "shape": [[v / wmax for v in n] for n in shape],
+                      "kind": mode_kind(f, m, shape)})
+    return {"modes": modes, "mesh": m, "missing": r["missing"], "iters": r["iters"]}
+
+
+def mode_kind(f, m, shape):
+    """Name of a mode from the deflection along the mid-chord line (node lines across the span) and along
+    the tip edge (leading and trailing edges moving in opposite directions: torsion)."""
+    w = [n[0] for n in shape]
+    big = max(abs(v) for v in w) or 1.0
+    nu = MESHES[m["level"]][1]
+    rows = {}
+    for (x, y), v in zip(m["nodes"], w):
+        rows.setdefault(round(y, 12), []).append((x, v))
+    line = []
+    for y in sorted(rows):
+        pts = sorted(rows[y])
+        line.append(pts[len(pts) // 2][1])
+    span_nodes = sum(1 for a, b in zip(line, line[1:]) if a * b < 0 and max(abs(a), abs(b)) > 0.05 * big)
+    tip = sorted(rows[max(rows)])
+    twist = len(tip) > 1 and tip[0][1] * tip[-1][1] < 0 and min(abs(tip[0][1]), abs(tip[-1][1])) > 0.2 * big
+    if span_nodes == 0:
+        return "1st torsion" if twist else "1st bending"
+    if span_nodes == 1 and nu:
+        return "2nd torsion" if twist else "2nd bending"
+    return "higher mode"
+
+
+def static_analysis(f, level, loads):
+    """Deflection under the design load and the safety factor of every element."""
+    m = mesh(f, level)
+    p = pressure_field(m, loads)
+    r = run_plate(m["nodes"], m["fixed"], m["elements"], m["props"], "static", pressure=p)
+    st = ply_strengths()
+    sf, crit = [], []
+    for k, strain in enumerate(r["strains"]):
+        items = element_strength(f, m, k, strain, st)
+        label, idx, _ = max(items, key=lambda t: t[1])
+        sf.append(1.0 / idx if idx > 0 else math.inf)
+        crit.append(label)
+    k = min(range(len(sf)), key=lambda i: sf[i])
+    return {"mesh": m, "pressure": p, "disp": r["disp"], "strains": r["strains"], "sf": sf, "crit": crit,
+            "min": (sf[k], k, crit[k]), "w_max": max(abs(d[0]) for d in r["disp"]),
+            "root_moment": loads.design * loads.y_cp}

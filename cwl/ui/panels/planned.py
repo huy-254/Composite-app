@@ -4,10 +4,6 @@ from tkinter import ttk
 from .base import Panel
 
 PLANNED = {
-    "fin_solution": ("Solution", "4 (later version)", [
-        "Loads: normal force N and centre of pressure (x_cp, y_cp), safety factor",
-        "Modal analysis: natural frequencies and mode shapes of the fin",
-        "Static analysis: deflection, stresses and the Tsai-Hill safety factor of the plies"]),
 }
 
 
