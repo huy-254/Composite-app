@@ -1,4 +1,4 @@
-"""Composite Wing Lab - teaching software for composite wing structures.
+"""AeroComp Studio - teaching software for composite wing structures.
 
 Package layout:
     expr      safe evaluation of numeric input expressions ("2*pi/180")
@@ -10,7 +10,7 @@ Package layout:
 
 from dataclasses import dataclass
 
-APP_NAME = "Composite Wing Lab"
+APP_NAME = "AeroComp Studio"
 APP_VERSION = "1.0"
 
 # Tree nodes of the two halves of the program
@@ -21,7 +21,7 @@ WING_NODES = ("airfoil", "geometry", "structure", "section", "viewer", "beam", "
 
 @dataclass(frozen=True)
 class Edition:
-    """One program built from this code: the full Composite Wing Lab, or one of its two halves."""
+    """One program built from this code: the full AeroComp Studio, or one of its two halves."""
     key: str
     name: str          # window title and name in the program
     tagline: str       # under the name in the start window
@@ -37,11 +37,11 @@ class Edition:
 
 
 EDITIONS = {
-    "full": Edition("full", "Composite Wing Lab", "Composite wing structures — teaching edition", "CompositeWingLab",
+    "full": Edition("full", "AeroComp Studio", "Composite wing structures — teaching edition", "AeroCompStudio",
                     LAMINATE_NODES + WING_NODES, "materials", "Open sample wing"),
-    "laminate": Edition("laminate", "Composite Lab", "Plies and laminates — teaching edition", "CompositeLab",
+    "laminate": Edition("laminate", "LamiCalc", "Plies and laminates — teaching edition", "LamiCalc",
                         LAMINATE_NODES, "materials", "Open sample plies and laminate"),
-    "wing": Edition("wing", "Wing Structure Lab", "Wing structure analysis — teaching edition", "WingStructureLab",
+    "wing": Edition("wing", "WingStruct", "Wing structure analysis — teaching edition", "WingStruct",
                     WING_NODES, "airfoil", "Open sample wing"),
 }
 _current = EDITIONS["full"]

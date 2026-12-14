@@ -100,7 +100,7 @@ class InterfaceSmokeTest(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_DISPLAY, "tkinter display not available")
 class EditionsTest(unittest.TestCase):
-    """Composite Lab and Wing Structure Lab: the tree shows only their part and every page opens."""
+    """LamiCalc and WingStruct: the tree shows only their part and every page opens."""
 
     def _run(self, key, expected_first, absent):
         import cwl

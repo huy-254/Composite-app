@@ -1,7 +1,7 @@
 # PyInstaller spec: one folder with three programs that share the same libraries
-#   CompositeWingLab.exe   the full program
-#   CompositeLab.exe       plies and laminates only
-#   WingStructureLab.exe   wing geometry to safety factor
+#   AeroCompStudio.exe     the full program
+#   LamiCalc.exe           plies and laminates only
+#   WingStruct.exe         wing geometry to safety factor
 # Build from the project root:   pyinstaller packaging/CompositeWingLab.spec
 import os
 import sys
@@ -27,12 +27,12 @@ EXCLUDES = ["scipy", "pandas", "PyQt5", "PyQt6", "PySide2", "PySide6", "IPython"
 
 # (start script, program name, description, .exe name, icon)
 PROGRAMS = [
-    ("app.py", "Composite Wing Lab", "Composite Wing Lab - teaching software for composite wing structures",
-     "CompositeWingLab", "app.ico"),
-    ("composite_lab.py", "Composite Lab", "Composite Lab - plies and laminates (teaching software)",
-     "CompositeLab", "app_laminate.ico"),
-    ("wing_structure_lab.py", "Wing Structure Lab", "Wing Structure Lab - composite wing structure analysis "
-     "(teaching software)", "WingStructureLab", "app_wing.ico"),
+    ("app.py", "AeroComp Studio", "AeroComp Studio - teaching software for composite wing structures",
+     "AeroCompStudio", "app.ico"),
+    ("composite_lab.py", "LamiCalc", "LamiCalc - plies and laminates (teaching software)",
+     "LamiCalc", "app_laminate.ico"),
+    ("wing_structure_lab.py", "WingStruct", "WingStruct - composite wing structure analysis "
+     "(teaching software)", "WingStruct", "app_wing.ico"),
 ]
 
 

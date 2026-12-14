@@ -1,5 +1,5 @@
-"""Wing Structure Lab - wing geometry, section, beam, vibration, static analysis and safety factor
-(the other half of Composite Wing Lab).
+"""WingStruct - wing geometry, section, beam, vibration, static analysis and safety factor
+(the other half of AeroComp Studio).
 
     python wing_structure_lab.py   [--selftest report.txt]
 """

@@ -1,6 +1,6 @@
 """Self test of an installation: runs the whole chain on the sample wing without the user interface.
 
-    CompositeWingLab.exe --selftest report.txt      (or: python app.py --selftest report.txt)
+    AeroCompStudio.exe --selftest report.txt      (or: python app.py --selftest report.txt)
 
 Checks that the Fortran solvers run on this computer and give the reference results
 (section properties from the MATLAB code, closed-form beam results). Exit code 0 = passed.
@@ -29,7 +29,7 @@ def run(report_path=None):
         check("interface fonts (Roboto, JetBrains Mono)", fonts.register(),
               f"{len(fonts.font_files())} files in {fonts.FONT_DIR.name}")
         prj = model.sample_project()
-        # the MATLAB reference is the full sample wing (Wing Structure Lab starts from its tapered part)
+        # the MATLAB reference is the full sample wing (WingStruct starts from its tapered part)
         prj.geometry = wing.default_geometry("full")
         prj.loads = beam.default_loads("full")
         check("plies and laminate", prj.laminates[0].status() == "ok",

@@ -1,4 +1,4 @@
-# Composite Wing Lab — ghi chú bàn giao cho phiên làm việc tiếp theo
+# AeroComp Studio (trước đây: Composite Wing Lab) — ghi chú bàn giao cho phiên làm việc tiếp theo
 
 Phần mềm giảng dạy phân tích kết cấu cánh composite: lớp → tấm (CLT) → mặt cắt 3 ngăn →
 dầm tương đương → dao động / tĩnh → hệ số an toàn Tsai-Hill. Giao diện Python (tkinter +
@@ -7,7 +7,7 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 ## Trạng thái (02/12/2026)
 - G1–G5 xong, trên nhánh `claude/tender-cannon-vx8vi3` (chưa gộp vào `main`, chưa có pull request).
 - GitHub Actions `.github/workflows/build-windows.yml` build bộ cài Windows mỗi lần push
-  (artifact `CompositeWingLab-windows`); publish một Release trên GitHub → workflow gắn file zip vào Release. Phiên Claude không tạo được Release (bị chặn), người dùng tự tạo trên web.
+  (3 artifact `AeroCompStudio-windows`, `LamiCalc-windows`, `WingStruct-windows`); publish một Release trên GitHub → workflow gắn file zip vào Release. Phiên Claude không tạo được Release (bị chặn), người dùng tự tạo trên web.
 - Kiểm thử: `python -m unittest discover tests` (45 test; `tests/test_ui.py` mở mọi trang, tự bỏ qua khi không có
   màn hình, chạy được với `xvfb-run` trên Linux và chạy trên Windows CI). Selftest: `python app.py --selftest`.
 - 02/12/2026: đợt cải tiến giao diện theo phản hồi chạy thử (ẩn cửa sổ console khi gọi Fortran, Section Viewer
@@ -28,10 +28,12 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
 - Hình 3D kiểu ANSYS: nền xanh nhạt dần, thang màu cột phải (Max/Min đậm), hệ trục `plots.Triad` bấm được;
   `Wing3D.fit` dùng chiếu vuông góc + tự tính zoom theo góc nhìn (không cắt cánh, chừa góc hệ trục).
   Mode Shapes dựng trước 13 khung hình rồi mới chạy hoạt hình.
-- Ba chương trình từ một bộ code (`cwl.EDITIONS`, `cwl.edition()`): Composite Wing Lab (app.py, đầy đủ),
-  Composite Lab (composite_lab.py, chỉ ply + laminate, icon cam), Wing Structure Lab (wing_structure_lab.py,
-  từ Wing Geometry, icon xanh ngọc). Cây lọc theo `Edition.has`; gói PyInstaller: 3 thư mục độc lập
-  (dist/CompositeWingLab, dist/CompositeLab, dist/WingStructureLab), 3 file zip; bootloader biên dịch trên CI; version_info.txt là mẫu cho từng .exe.
+- Ba chương trình từ một bộ code (`cwl.EDITIONS`, `cwl.edition()`): AeroComp Studio (app.py, đầy đủ, icon xanh
+  dương: cánh + huy hiệu chồng lớp), LamiCalc (composite_lab.py, chỉ ply + laminate, icon cam: chồng lớp sợi),
+  WingStruct (wing_structure_lab.py, từ Airfoil, icon xanh ngọc: profile với 2 dầm chữ C). Icon vẽ bằng
+  `tools/app_icons.py`. Cây lọc theo `Edition.has`; gói PyInstaller: 3 thư mục độc lập
+  (dist/AeroCompStudio, dist/LamiCalc, dist/WingStruct), 3 file zip; file project vẫn ghi
+  "Composite Wing Lab project" để mở được file cũ; bootloader biên dịch trên CI; version_info.txt là mẫu cho từng .exe.
 - Đã bỏ hai chương trình cũ composite_app.py, gui_ply.py. Gói PyInstaller lọc bớt dữ liệu matplotlib không dùng.
 - Chỉ Tsai-Hill; profile NACA 4 chữ số + profile cánh mẫu; phần mềm không dùng Octave.
 - Vùng 2 (1.75–3.75 m): mũ dầm trước trên 16(woven/4UD)+woven, dưới 13(woven/4UD)+woven (đã sửa cả file .m).

@@ -1,4 +1,4 @@
-"""Composite Lab - plies and laminates only (one half of Composite Wing Lab).
+"""LamiCalc - plies and laminates only (one half of AeroComp Studio).
 
     python composite_lab.py   [--selftest report.txt]
 """

@@ -414,7 +414,7 @@ class GeometryError(ValueError):
 
 
 def default_geometry(layout=None):
-    """Sample geometry. layout "tapered" (default in Wing Structure Lab): the tapered part of the sample
+    """Sample geometry. layout "tapered" (default in WingStruct): the tapered part of the sample
     wing only (y > 1.75 m), clamped at its root, ribs in m."""
     from . import edition
     layout = layout or ("tapered" if edition().key == "wing" else "full")

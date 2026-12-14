@@ -1,4 +1,4 @@
-Composite Wing Lab - phần mềm phân tích kết cấu cánh composite (giảng dạy)
+AeroComp Studio - phần mềm phân tích kết cấu cánh composite (giảng dạy)
 =========================================================================
 
 Chạy chương trình:
@@ -43,23 +43,23 @@ Bố cục: cây mô hình bên trái, vùng nội dung bên phải, khung Expla
 
 Giao diện (12/2026): cây mô hình kiểu ANSYS với dấu trạng thái (✓ xong, ⚡ cần tính lại,
 ? thiếu đầu vào); hình 3D có thang màu và hệ trục kiểu ANSYS (bấm trục để nhìn dọc trục,
-bấm quả cầu để về góc nhìn nghiêng); font Inter đóng gói kèm.
+bấm quả cầu để về góc nhìn nghiêng); font Roboto đóng gói kèm.
 
-Ba chương trình (cùng một bộ code, cùng thư mục cài):
-- CompositeWingLab.exe (python app.py)           - đầy đủ: ply, laminate, cánh, dầm, dao động, tĩnh, bền
-- CompositeLab.exe     (python composite_lab.py)  - chỉ tính ply và laminate (biểu tượng cam)
-- WingStructureLab.exe (python wing_structure_lab.py) - phần cánh: hình học đến hệ số an toàn (biểu tượng
+Ba chương trình (cùng một bộ code, mỗi chương trình một thư mục cài riêng):
+- AeroCompStudio.exe (python app.py)             - đầy đủ: ply, laminate, cánh, dầm, dao động, tĩnh, bền
+- LamiCalc.exe       (python composite_lab.py)     - chỉ tính ply và laminate (biểu tượng cam)
+- WingStruct.exe     (python wing_structure_lab.py) - phần cánh: hình học đến hệ số an toàn (biểu tượng
   xanh ngọc)
 Ba chương trình mở cùng loại file project (.cwl); mỗi chương trình chỉ hiện phần của mình.
 
 Bộ cài Windows (không cần cài Python) - G5:
 - Mỗi lần đẩy code lên GitHub, workflow "Build Windows package" (.github/workflows)
-  chạy kiểm thử trên Windows, đóng gói và tạo 3 file zip độc lập: CompositeWingLab-windows.zip,
-  CompositeLab-windows.zip, WingStructureLab-windows.zip (tải ở trang Actions › lần chạy ›
+  chạy kiểm thử trên Windows, đóng gói và tạo 3 file zip độc lập: AeroCompStudio-windows.zip,
+  LamiCalc-windows.zip, WingStruct-windows.zip (tải ở trang Actions › lần chạy ›
   Artifacts). Tạo Release trên GitHub thì workflow tự gắn 3 file zip vào Release.
-- Tự đóng gói trên máy Windows: packaging\build_windows.bat -> dist\CompositeWingLab,
-  dist\CompositeLab, dist\WingStructureLab: mỗi thư mục chạy riêng được (sao chép cả thư mục).
-- Kiểm tra một máy đã cài: CompositeWingLab.exe --selftest report.txt
+- Tự đóng gói trên máy Windows: packaging\build_windows.bat -> dist\AeroCompStudio,
+  dist\LamiCalc, dist\WingStruct: mỗi thư mục chạy riêng được (sao chép cả thư mục).
+- Kiểm tra một máy đã cài: AeroCompStudio.exe --selftest report.txt
   (hoặc python app.py --selftest) - chạy toàn bộ chuỗi tính với cánh mẫu, so với MATLAB.
 - Lỗi bất ngờ được ghi vào %USERPROFILE%\.composite_wing_lab\error.log, chương trình không tắt.
 

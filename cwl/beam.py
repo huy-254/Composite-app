@@ -27,7 +27,7 @@ def default_beam_settings():
 
 
 def default_loads(layout=None):
-    """Sample loads. layout "tapered" (default in Wing Structure Lab): the loads on the tapered part of the
+    """Sample loads. layout "tapered" (default in WingStruct): the loads on the tapered part of the
     sample wing (y > 1.75 m), moved with it."""
     from . import edition
     layout = layout or ("tapered" if edition().key == "wing" else "full")

@@ -1,8 +1,8 @@
-"""Composite Wing Lab - start the program with:  python app.py
+"""AeroComp Studio - start the program with:  python app.py
 
     python app.py --selftest [report.txt]   checks the installation without opening the window
-    python app.py --edition laminate        Composite Lab: plies and laminates only
-    python app.py --edition wing            Wing Structure Lab: wing geometry to safety factor
+    python app.py --edition laminate        LamiCalc: plies and laminates only
+    python app.py --edition wing            WingStruct: wing geometry to safety factor
 The two halves also have their own start files: composite_lab.py and wing_structure_lab.py.
 """
 import sys

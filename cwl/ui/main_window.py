@@ -44,7 +44,7 @@ def quick_guide_blocks():
                         "Save with Ctrl+S."))
     return blocks
 
-FILETYPES = [("Composite Wing Lab project", "*" + model.FILE_EXTENSION), ("All files", "*.*")]
+FILETYPES = [("AeroComp project", "*" + model.FILE_EXTENSION), ("All files", "*.*")]
 
 
 class MainWindow:

@@ -1,6 +1,6 @@
 @echo off
-REM Composite Wing Lab
-REM Chay chuong trinh Composite Wing Lab
+REM AeroComp Studio
+REM Chay chuong trinh AeroComp Studio
 
 cd /d "%~dp0"
 python app.py
