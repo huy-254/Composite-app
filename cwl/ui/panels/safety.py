@@ -1,4 +1,5 @@
 """Safety Factor (Tsai-Hill, buckling, von Mises) and Ply Detail."""
+import math
 import tkinter as tk
 from tkinter import ttk
 
@@ -115,10 +116,12 @@ class SafetyFactorPanel(SolvePanel):
         if fig is not None:
             fig.clear()
             ax = fig.add_subplot()
+            # vertical range: up to SF 10, or more when even the weakest ply is far above that (light loads)
+            cap = max(SF_CAP, 10.0 * math.ceil(3.0 * _sf(self.crit[0]["f"][self.crit[1]]) / 10.0))
             for i, (name, idx) in enumerate(strength.GROUPS):
                 if not self.shown[i].get():
                     continue
-                vals = [min(SF_CAP, min((_sf(r["f"][k]) for k in idx if r["f"][k] > 0), default=SF_CAP))
+                vals = [min(cap, min((_sf(r["f"][k]) for k in idx if r["f"][k] > 0), default=cap))
                         for r in res]
                 self.curves[i] = vals
                 ax.plot(y, vals, color=GROUP_COLORS[i], lw=1.6, label=name)
@@ -131,12 +134,12 @@ class SafetyFactorPanel(SolvePanel):
                         fontsize=9, fontweight="bold", color="#111827")
             if self.selected is not None:
                 si, sk = self.selected
-                sf_sel = min(SF_CAP, _sf(res[si]["f"][sk]))
+                sf_sel = min(cap, _sf(res[si]["f"][sk]))
                 ax.plot([res[si]["y"]], [sf_sel], "D", color="#111827", ms=7)
                 ax.annotate("selected", (res[si]["y"], sf_sel), xytext=(10, 8), textcoords="offset points",
                             fontsize=9, color="#111827")
             top = max([max(v) for v in self.curves.values()] + [3.0])
-            ax.set_ylim(0, min(SF_CAP, 1.1 * top))
+            ax.set_ylim(0, min(cap, 1.1 * top))
             ax.set_xlabel("span y (m)")
             ax.set_ylabel("minimum safety factor 1/f")
             ax.set_title("Tsai-Hill safety factor of each part (lowest ply)", fontsize=10)
