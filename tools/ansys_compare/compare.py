@@ -1,6 +1,6 @@
 """Compare the ANSYS MAPDL results (gen.py inputs, run with run_all.bat) with the WingStruct beam and plate models.
 
-    python tools/ansys_compare/compare.py RESULT_DIR [OUT_DIR]
+    python tools/ansys_compare/compare.py RESULT_DIR [OUT_DIR] [--vi]   (--vi: nhãn hình tiếng Việt)
 
 RESULT_DIR holds meta.json and the files MAPDL wrote (*.txt, *.out). Writes into OUT_DIR (default RESULT_DIR/compare):
     results.json   every number of the comparison
@@ -319,7 +319,18 @@ def fin_compare(meta, res):
 
 
 # ---------------------------------------------------------------- figures and tables
-def figures(out_dir, R, p):
+TEXT = {
+    "en": {"shell": "ANSYS (shell)", "vertical bending": "vertical bending", "torsion": "torsion",
+           "in-plane bending": "in-plane bending", "Front cap": "Front cap", "Rear cap": "Rear cap", "Skin": "Skin",
+           "upper": "upper", "lower": "lower", "mode": "Mode", "ws": "WingStruct"},
+    "vi": {"shell": "ANSYS (vỏ)", "vertical bending": "uốn thẳng đứng", "torsion": "xoắn",
+           "in-plane bending": "uốn trong mặt phẳng cánh", "Front cap": "Mũ dầm trước", "Rear cap": "Mũ dầm sau",
+           "Skin": "Vỏ cánh", "upper": "trên", "lower": "dưới", "mode": "Mode", "ws": "WingStruct"},
+}
+
+
+def figures(out_dir, R, p, lang="en"):
+    T = TEXT[lang]
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -328,8 +339,8 @@ def figures(out_dir, R, p):
     s = R["uav_static"]
     fig, ax = plt.subplots(1, 2, figsize=(7.2, 2.8))
     y = np.array(s["y"])
-    ax[0].plot(y, 1e3 * np.array(s["w"]), "k-", lw=1.6, label="ANSYS (shell)")
-    ax[1].plot(y, np.degrees(s["phi"]), "k-", lw=1.6, label="ANSYS (shell)")
+    ax[0].plot(y, 1e3 * np.array(s["w"]), "k-", lw=1.6, label=T["shell"])
+    ax[1].plot(y, np.degrees(s["phi"]), "k-", lw=1.6, label=T["shell"])
     for th, st in (("eb", "--"), ("timo", ":")):
         ax[0].plot(y, 1e3 * np.array(s["beam"][th]["w"]), st, lw=1.4, label=THEORY[th])
         ax[1].plot(y, np.degrees(s["beam"][th]["phi"]), st, lw=1.4, label=THEORY[th])
@@ -358,7 +369,7 @@ def figures(out_dir, R, p):
         scale_f = fi[np.argmax(np.abs(fi))] or 1.0
         a.plot(yf, f / scale_f, "k-", lw=1.6, label="ANSYS")
         a.plot(yb, b / scale_b, "--", lw=1.4, label="Timoshenko")
-        a.set_title(f"{m['kind']} ({lab})\n{pr['f_fem']:.1f} / {pr['f_beam']:.1f} Hz, MAC {pr['mac']:.3f}", fontsize=8)
+        a.set_title(f"{T[m['kind']]} ({lab})\n{pr['f_fem']:.1f} / {pr['f_beam']:.1f} Hz, MAC {pr['mac']:.3f}", fontsize=8)
         a.grid(alpha=0.3)
         a.set_xlabel("y (m)", fontsize=8)
     axs.flat[0].legend(frameon=False, fontsize=7)
@@ -373,9 +384,9 @@ def figures(out_dir, R, p):
     for a, (title, names) in zip(axs, groups):
         for name, col in zip(names, ("C0", "C3")):
             d = sr["parts"][name]
-            a.plot(sr["y_fem"], d["sf_fem"], "-", color=col, lw=1.4, label=name.split(", ")[1] + " – ANSYS")
-            a.plot(sr["y_beam"], d["sf_beam"], "--", color=col, lw=1.2, label=name.split(", ")[1] + " – WingStruct")
-        a.set_title(title)
+            a.plot(sr["y_fem"], d["sf_fem"], "-", color=col, lw=1.4, label=T[name.split(", ")[1]] + " – ANSYS")
+            a.plot(sr["y_beam"], d["sf_beam"], "--", color=col, lw=1.2, label=T[name.split(", ")[1]] + " – WingStruct")
+        a.set_title(T[title])
         a.set_xlabel("y (m)")
         a.set_yscale("log")
         a.grid(alpha=0.3, which="both")
@@ -413,7 +424,7 @@ def figures(out_dir, R, p):
                 if j == 0:
                     a.set_ylabel(lab)
                 if i == 0:
-                    a.set_title(f"Mode {pr['plate']}: {pr['f_fem']:.0f} / {pr['f_plate']:.0f} Hz\nMAC {pr['mac']:.3f}",
+                    a.set_title(f"{T['mode']} {pr['plate']}: {pr['f_fem']:.0f} / {pr['f_plate']:.0f} Hz\nMAC {pr['mac']:.3f}",
                                 fontsize=8)
         fig.tight_layout()
         fig.savefig(out_dir / "fin_modes.png", dpi=200)
@@ -435,7 +446,7 @@ def summary(R):
           f"beam {math.degrees(s['beam']['eb']['phi_tip']):.3f}°", ""]
     L += ["| Section | Quantity | ANSYS | WingStruct | err |", "|---|---|---|---|---|"]
     for tag, d in R["sections"].items():
-        for q in ("EA", "EI", "EI_z", "GJ", "x_E", "x_N", "m", "x_C", "Im_E_noz"):
+        for q in ("EA", "EI", "EI_z", "GJ", "x_E", "x_N", "m", "x_C", "Im_cg"):
             if q in d["fem"] and q in d["beam"]:
                 a, b = d["fem"][q], d["beam"][q]
                 L.append(f"| {tag} | {q} | {a:.5g} | {b:.5g} | {100 * (b - a) / a:+.1f} % |")
@@ -448,7 +459,7 @@ def summary(R):
     return "\n".join(L) + "\n"
 
 
-def main(res_dir, out_dir=None):
+def main(res_dir, out_dir=None, lang="en"):
     res = Path(res_dir)
     out = Path(out_dir) if out_dir else res / "compare"
     out.mkdir(parents=True, exist_ok=True)
@@ -469,14 +480,18 @@ def main(res_dir, out_dir=None):
         row = {q: interp_rows(rows, sec["y"], q) for q in ("EA", "EI", "EI_z", "EI_xz", "GJ", "x_E", "x_N", "m", "x_C",
                                                            "z_C", "Im", "kGA")}
         row["Im_E_noz"] = row["Im"]
+        # polar mass moment of inertia about the centre of mass (WingStruct Im is about the elastic axis)
+        c_sec = sec["c"]
+        row["Im_cg"] = row["Im"] - row["m"] * ((row["x_C"] - row["x_E"]) * c_sec) ** 2
         R["sections"][tag] = {"fem": fem, "beam": row}
     if (res / "fin_freq.txt").exists():
         R["fin"] = fin_compare(meta, res)
     (out / "results.json").write_text(json.dumps(R, indent=1, default=float))
     (out / "summary.md").write_text(summary(R))
-    figures(out, R, p)
+    figures(out, R, p, lang)
     print((out / "summary.md").read_text())
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    args = [a for a in sys.argv[1:] if a != "--vi"]
+    main(*args, lang="vi" if "--vi" in sys.argv else "en")

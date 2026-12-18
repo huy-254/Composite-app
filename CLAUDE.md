@@ -64,6 +64,10 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
   sec_root/mid/tip.inp (đoạn thẳng 1.5 m, 5 tải đơn vị → EA, EI, EI_z, GJ, tâm cắt, trục trung hoà, khối lượng),
   fin.inp (lưới 3× Medium), run_all.bat; compare.py đọc *.txt/*.out → bảng, hình, MAC; selftest.py kiểm tra đường
   đọc bằng kết quả giả (lấy từ chính lời giải dầm/tấm). Phiên Claude không chạy được ANSYS: người dùng chạy .bat rồi gửi file.
+  Kết quả thật (người dùng chạy 18/12/2026) ở tools/ansys_compare/results/raw; chương 5 báo cáo WingStruct dựng bằng
+  tools/report_figures/build_wingstruct_ch5.py (hình: compare.py ... --vi, ch5_wingstruct_figures.py). Kết quả chính:
+  Timoshenko f1 −0.2 %, võng đầu cánh +2.1 % (EB −2.0 %), GJ của thành mỏng cao hơn FEM 11–16 %, tâm cắt lệch
+  trước ~12 mm, các mode xoắn cao hơn 8–13 %; cánh tên lửa w −0.3 %, f1 +0.9 % (Medium).
 
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
 - Kết cấu cánh cố định theo `cross_section_analysis_CW.m` / `main_CW.m` (3 vùng, chỉ xem).

@@ -25,7 +25,7 @@ Tip deflection: ANSYS 15.86 mm, EB 15.55 mm, Timoshenko 16.19 mm; tip twist ANSY
 | root | x_N | 0.48507 | 0.48537 | +0.1 % |
 | root | m | 1.5472 | 1.5391 | -0.5 % |
 | root | x_C | 0.48041 | 0.48104 | +0.1 % |
-| root | Im_E_noz | 0.016225 | 0.018085 | +11.5 % |
+| root | Im_cg | 0.013639 | 0.013675 | +0.3 % |
 | mid | EA | 8.7287e+07 | 8.7149e+07 | -0.2 % |
 | mid | EI | 8316.3 | 8035.5 | -3.4 % |
 | mid | EI_z | 5.0262e+05 | 5.0509e+05 | +0.5 % |
@@ -34,7 +34,7 @@ Tip deflection: ANSYS 15.86 mm, EB 15.55 mm, Timoshenko 16.19 mm; tip twist ANSY
 | mid | x_N | 0.48356 | 0.48385 | +0.1 % |
 | mid | m | 1.2628 | 1.2565 | -0.5 % |
 | mid | x_C | 0.4795 | 0.48006 | +0.1 % |
-| mid | Im_E_noz | 0.0087329 | 0.0099752 | +14.2 % |
+| mid | Im_cg | 0.007336 | 0.0073693 | +0.5 % |
 | tip | EA | 6.8085e+07 | 6.7979e+07 | -0.2 % |
 | tip | EI | 3454 | 3251.9 | -5.8 % |
 | tip | EI_z | 2.3132e+05 | 2.3302e+05 | +0.7 % |
@@ -43,7 +43,7 @@ Tip deflection: ANSYS 15.86 mm, EB 15.55 mm, Timoshenko 16.19 mm; tip twist ANSY
 | tip | x_N | 0.48121 | 0.48147 | +0.1 % |
 | tip | m | 0.9796 | 0.97496 | -0.5 % |
 | tip | x_C | 0.478 | 0.47842 | +0.1 % |
-| tip | Im_E_noz | 0.0040056 | 0.0047807 | +19.3 % |
+| tip | Im_cg | 0.0033542 | 0.0033804 | +0.8 % |
 
 ## Missile fin
 
