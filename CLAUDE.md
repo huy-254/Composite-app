@@ -54,6 +54,11 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
   dải thông báo nằm bên phải dòng tóm tắt/điều khiển để đồ thị chiếm hết chiều cao; icon mới plate, fingeo
   (clipped delta), finlayup (tools/make_icons.py).
 
+- 18/12/2026 báo cáo LamiCalc (docs/*.docx): mục 2.5 viết theo Ersoy 2013 §3.1 (Q, Q̄ khai triển theo θ, không dùng
+  ma trận Reuter, nghịch đảo ABD), Hình 2.4 bản đồ ABD vẽ lại theo Helali 2016 Hình 5; chương 5 so với thực nghiệm
+  AS4/3501-6 (Al-Hadidi 2026, Soden 2004) và Helali 2016. Script: tools/report_figures/ (build_lamicalc_report.py
+  dựng từ bản docx ở commit c2cdb36, clt_figures*.py, ch5_figures.py vẽ hình).
+
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
 - Kết cấu cánh cố định theo `cross_section_analysis_CW.m` / `main_CW.m` (3 vùng, chỉ xem).
 - Giao diện 2 cột cố định: cây mô hình có icon + vùng nội dung; khung Explanation không ghi trích dẫn nguồn.

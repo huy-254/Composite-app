@@ -1,4 +1,3 @@
-"""Hình 2.4-2.6 báo cáo LamiCalc (ý nghĩa A, B, D). Chạy: python tools/report_figures/clt_figures.py THU_MUC_RA"""
 """Hình minh hoạ mục 2.5 (lý thuyết tấm cổ điển). Chạy: python figs.py OUTDIR"""
 import sys, numpy as np, matplotlib
 matplotlib.use('Agg')
@@ -41,11 +40,15 @@ def shade(c, nrm):
     return tuple(min(1, x*k + (1-k)*0.25) for x in to_rgb(c))
 
 LX, LY = 2.0, 1.2
-def plate(ax, angles, load, bend, title, kind, thick=0.10):
-    r = np.linalg.solve(ABD(angles), np.array(load, float)); e0, k = r[:3].copy(), r[3:].copy()
+def plate(ax, angles, load, bend, title, kind, thick=0.10, colors=None, triad=True, tsize=16, memb=0.12):
+    if isinstance(load, dict):
+        r = np.r_[load.get('e0', [0, 0, 0]), load.get('k', [0, 0, 0])].astype(float); load = load['load']
+    else:
+        r = np.linalg.solve(ABD(angles), np.array(load, float))
+    e0, k = r[:3].copy(), r[3:].copy()
     em = max(abs(e0[0])*LX/2 + abs(e0[2])*LY/2, abs(e0[1])*LY/2 + abs(e0[2])*LX/2)
     wm = 0.5*(abs(k[0])*LX**2/4 + abs(k[1])*LY**2/4 + abs(k[2])*LX*LY/4)
-    e0 *= 0.12/em if em > 1e-12 else 0; k *= bend/wm if wm > 1e-12 else 0
+    e0 *= memb/em if em > 1e-12 else 0; k *= bend/wm if wm > 1e-12 else 0
     nl = len(angles); zl = np.linspace(-thick/2, thick/2, nl+1)
     def disp(x, y, z):
         u = e0[0]*x + e0[2]/2*y; v = e0[1]*y + e0[2]/2*x
@@ -55,7 +58,8 @@ def plate(ax, angles, load, bend, title, kind, thick=0.10):
     polys = []   # (depth, pts3d, color, edgecolor, lw)
     nx, ny = 16, 10
     xs = np.linspace(-LX/2, LX/2, nx+1); ys = np.linspace(-LY/2, LY/2, ny+1)
-    for zz, col in ((zl[-1], COL[angles[-1]]), (zl[0], COL[angles[0]])):
+    C = colors or {a: COL[a] for a in angles}
+    for zz, col in ((zl[-1], C[angles[-1]]), (zl[0], C[angles[0]])):
         for i in range(nx):
             for j in range(ny):
                 q = disp(np.array([xs[i], xs[i+1], xs[i+1], xs[i]]), np.array([ys[j], ys[j], ys[j+1], ys[j+1]]), zz)
@@ -67,11 +71,11 @@ def plate(ax, angles, load, bend, title, kind, thick=0.10):
                     pts = []
                     for tt, z in ((t[i], zl[kk]), (t[i+1], zl[kk]), (t[i+1], zl[kk+1]), (t[i], zl[kk+1])):
                         x, y = fx(tt, sgn); pts.append(disp(np.array(x, float), np.array(y, float), z))
-                    polys.append((np.array(pts), COL[a], 'side'))
+                    polys.append((np.array(pts), C[a], 'side'))
     polys.sort(key=lambda p: p[0].mean(0) @ VIEW)
     # khung chưa biến dạng (vẽ trước, nét đứt)
     c = np.array([[-LX/2, -LY/2, 0], [LX/2, -LY/2, 0], [LX/2, LY/2, 0], [-LX/2, LY/2, 0], [-LX/2, -LY/2, 0]])
-    ax.plot(*P(c).T, color='#9aa5b1', lw=0.8, ls=(0, (4, 3)), zorder=1)
+    ax.plot(*P(c).T, color=('#5d6d7e' if wm < 1e-12 else '#9aa5b1'), lw=(1.0 if wm < 1e-12 else 0.8), ls=(0, (4, 3)), zorder=(6 if wm < 1e-12 else 1))
     for q, col, kind_ in polys:
         nrm = np.cross(q[1]-q[0], q[3]-q[0])
         fc = shade(col, nrm)
@@ -103,14 +107,14 @@ def plate(ax, angles, load, bend, title, kind, thick=0.10):
         ax.text(*P(disp(np.array(LX/2), np.array(0.0), 0) + [0.3, 0, 0.2]), r'$M_x$', color=RED, fontsize=16)
     # hệ trục
     o = np.array([-LX/2-0.75, -LY/2-0.45, -0.35])
-    for v, lab in (([0.4, 0, 0], 'x'), ([0, 0.4, 0], 'y'), ([0, 0, 0.32], 'z')):
+    for v, lab in ((([0.4, 0, 0], 'x'), ([0, 0.4, 0], 'y'), ([0, 0, 0.32], 'z')) if triad else ()):
         v = np.array(v); ax.add_patch(FancyArrowPatch(P(o), P(o+v), arrowstyle='-|>', mutation_scale=8, color=INK, lw=0.9))
         ax.text(*P(o+v*1.3), f'${lab}$', color=INK, fontsize=14, ha='center', va='center')
     ax.set_aspect('equal'); ax.axis('off')
-    allp = np.vstack([P(q) for q, _, _ in polys] + [P(o), P(o + [0, 0, 0.4])])
+    allp = np.vstack([P(q) for q, _, _ in polys] + ([P(o), P(o + [0, 0, 0.4])] if triad else []))
     x0, x1 = allp[:, 0].min() - 0.15, allp[:, 0].max() + 0.75
     y0, y1 = allp[:, 1].min(), allp[:, 1].max() + 0.15
-    ax.text((x0 + x1)/2, y0 - 0.12, title, ha='center', va='top', fontsize=16)
+    ax.text((x0 + x1)/2, y0 - 0.12, title, ha='center', va='top', fontsize=tsize)
     ax.set_xlim(x0, x1); ax.set_ylim(y0 - 0.45, y1)
     return r
 
@@ -132,37 +136,64 @@ def figrow(specs, fname):
         fig.savefig(f'{OUT}/{fname}', dpi=220); plt.close(fig); crop(f'{OUT}/{fname}')
 
 NX = [1e5, 0, 0, 0, 0, 0]; MX = [0, 0, 0, 10, 0, 0]
-def topview(ax, angles, title):
-    r = np.linalg.solve(ABD(angles), np.array(NX, float)); e0 = r[:3]
-    em = max(abs(e0[0])*LX/2 + abs(e0[2])*LY/2, abs(e0[1])*LY/2 + abs(e0[2])*LX/2); e0 = e0*0.22/em
-    c = np.array([[-LX/2, -LY/2], [LX/2, -LY/2], [LX/2, LY/2], [-LX/2, LY/2]])
-    d = np.stack([c[:, 0] + e0[0]*c[:, 0] + e0[2]/2*c[:, 1], c[:, 1] + e0[1]*c[:, 1] + e0[2]/2*c[:, 0]], -1)
-    ax.add_patch(Polygon(d, fc=COL[angles[-1]], ec='#4d5d6c', lw=0.9, zorder=2))
-    th = np.radians(angles[-1]); dv = np.array([np.cos(th), np.sin(th)]); nv = np.array([-dv[1], dv[0]])
-    F = np.array([[1 + e0[0], e0[2]/2], [e0[2]/2, 1 + e0[1]]])
-    for off in np.linspace(-1.3, 1.3, 14):
-        p = np.array([off*nv + t*dv for t in np.linspace(-2, 2, 400)])
-        ok = (abs(p[:, 0]) <= LX/2) & (abs(p[:, 1]) <= LY/2)
-        if ok.sum() > 2: ax.plot(*(p[ok] @ F.T).T, color='#8a9bab', lw=0.6, zorder=3)
-    ax.add_patch(Polygon(c, fill=False, ec='#8d99a6', lw=0.9, ls=(0, (4, 3)), zorder=4))
-    for yy in np.linspace(-LY/2+0.15, LY/2-0.15, 4):
-        for sgn in (-1, 1):
-            p0 = F @ np.array([sgn*LX/2, yy])
-            ax.add_patch(FancyArrowPatch(p0 + [sgn*0.05, 0], p0 + [sgn*0.45, 0], arrowstyle='-|>', mutation_scale=9, color=RED, lw=1.2))
-    ax.text(LX/2 + 0.55, LY/2 - 0.05, r'$N_x$', color=RED, fontsize=16)
-    o = np.array([-LX/2 - 0.75, -LY/2 - 0.1])
-    for v, lab in (([0.4, 0], 'x'), ([0, 0.4], 'y')):
-        ax.add_patch(FancyArrowPatch(o, o + v, arrowstyle='-|>', mutation_scale=8, color=INK, lw=0.9))
-        ax.text(*(o + np.array(v)*1.35), f'${lab}$', color=INK, fontsize=14, ha='center', va='center')
-    ax.text(0, -LY/2 - 0.4, title, ha='center', va='top', fontsize=16)
-    ax.set_xlim(-LX/2 - 0.9, LX/2 + 0.9); ax.set_ylim(-LY/2 - 0.75, LY/2 + 0.2); ax.set_aspect('equal'); ax.axis('off')
-    print('A', angles, np.round(r[:3]*1e6, 1))
-fig, axs = plt.subplots(1, 2, figsize=(6.8, 2.2)); fig.subplots_adjust(0.01, 0.01, 0.99, 0.99, 0.08)
-topview(axs[0], [0, 90, 90, 0], 'a) [0/90]$_s$: giãn dọc, co ngang')
-topview(axs[1], [30, 30, 30, 30], 'b) [30]$_4$: giãn kèm trượt ($A_{16}\\neq 0$)')
-fig.savefig(f'{OUT}/fig_A.png', dpi=220); plt.close(fig); crop(f'{OUT}/fig_A.png')
 figrow([([0, 90, 90, 0], NX, 0, 'a) [0/90]$_s$: $B = 0$, chỉ giãn', 'N'),
         ([0, 0, 90, 90], NX, 0.30, 'b) [0$_2$/90$_2$]: giãn kèm uốn ($B_{11}$)', 'N'),
         ([-45, -45, 45, 45], NX, 0.25, 'c) [$-$45$_2$/45$_2$]: giãn kèm xoắn ($B_{16}$)', 'N')], 'fig_B.png')
-figrow([([0, 90, 90, 0], MX, 0.30, 'a) [0/90]$_s$: uốn ($D_{11}$)', 'M'),
-        ([30, 30, 30, 30], MX, 0.30, 'b) [30]$_4$: uốn kèm xoắn ($D_{16}$)', 'M')], 'fig_D.png')
+
+# ---------------- Hình bản đồ ma trận ABD (vẽ lại theo ý tưởng Hình 5 của Tafaghodi Helali & Grafinger) ----------------
+from matplotlib.patches import Ellipse, ConnectionPatch
+BLK = {'A': '#d6e6f7', 'B': '#fbe0c8', 'D': '#d5eed2'}
+EDGEC = {'A': '#2e75b6', 'B': '#d46a1f', 'D': '#3a8f3a'}
+def mode(e0=None, k=None, load='N'):
+    return {'e0': e0 or [0, 0, 0], 'k': k or [0, 0, 0], 'load': load}
+NXL, MXL = [1, 0, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0]
+top = [('A_{11}', 'A', mode(e0=[1, 0, 0]), 'N', r'$N_x \rightarrow \varepsilon_x$', (0, 0)),
+       ('A_{16}', 'A', mode(e0=[0.15, 0, 1]), 'N', r'$N_x \rightarrow \gamma_{xy}$', (0, 2)),
+       ('B_{11}', 'B', mode(e0=[0.3, 0, 0], k=[1, 0, 0]), 'N', r'$N_x \rightarrow \kappa_x$', (0, 3)),
+       ('B_{12}', 'B', mode(e0=[0.3, 0, 0], k=[0, 1, 0]), 'N', r'$N_x \rightarrow \kappa_y$', (0, 4)),
+       ('B_{16}', 'B', mode(e0=[0.3, 0, 0], k=[0, 0, 1]), 'N', r'$N_x \rightarrow \kappa_{xy}$', (0, 5))]
+bot = [('B_{11}', 'B', mode(e0=[1, 0, 0]), 'M', r'$M_x \rightarrow \varepsilon_x$', (3, 0)),
+       ('B_{16}', 'B', mode(e0=[0.15, 0, 1]), 'M', r'$M_x \rightarrow \gamma_{xy}$', (3, 2)),
+       ('D_{11}', 'D', mode(k=[1, 0, 0]), 'M', r'$M_x \rightarrow \kappa_x$', (3, 3)),
+       ('D_{12}', 'D', mode(k=[0, 1, 0]), 'M', r'$M_x \rightarrow \kappa_y$', (3, 4)),
+       ('D_{16}', 'D', mode(k=[0.25, 0, 1]), 'M', r'$M_x \rightarrow \kappa_{xy}$', (3, 5))]
+names = [['A_{11}', 'A_{12}', 'A_{16}', 'B_{11}', 'B_{12}', 'B_{16}'],
+         ['A_{12}', 'A_{22}', 'A_{26}', 'B_{12}', 'B_{22}', 'B_{26}'],
+         ['A_{16}', 'A_{26}', 'A_{66}', 'B_{16}', 'B_{26}', 'B_{66}'],
+         ['B_{11}', 'B_{12}', 'B_{16}', 'D_{11}', 'D_{12}', 'D_{16}'],
+         ['B_{12}', 'B_{22}', 'B_{26}', 'D_{12}', 'D_{22}', 'D_{26}'],
+         ['B_{16}', 'B_{26}', 'B_{66}', 'D_{16}', 'D_{26}', 'D_{66}']]
+fig = plt.figure(figsize=(10.5, 7.6))
+axm = fig.add_axes([0.20, 0.27, 0.60, 0.44]); axm.set_xlim(-1.6, 6.6); axm.set_ylim(-0.4, 6.4); axm.axis('off')
+DX, DY = 1.0, 1.0
+def cell(i, j): return (j*DX + 0.5, (5 - i)*DY + 0.5)
+for bi, (r0, c0, b) in enumerate(((0, 0, 'A'), (0, 3, 'B'), (3, 0, 'B'), (3, 3, 'D'))):
+    axm.add_patch(Rectangle((c0*DX + 0.05, (3 - r0)*DY + 0.05), 3*DX - 0.1, 3*DY - 0.1, fc=BLK[b], ec='none', zorder=0))
+for i in range(6):
+    for j in range(6):
+        bc = BLK['A'] if i < 3 and j < 3 else BLK['D'] if i >= 3 and j >= 3 else BLK['B']
+        axm.text(*cell(i, j), f'${names[i][j]}$', ha='center', va='center', fontsize=15, zorder=3, bbox=dict(fc=bc, ec='none', pad=2))
+axm.plot([3, 3], [0, 6], color='#7f8c8d', lw=1); axm.plot([0, 6], [3, 3], color='#7f8c8d', lw=1)
+for x, sgn in ((0, 1), (6, -1)):   # ngoặc vuông
+    axm.plot([x + sgn*0.15, x, x, x + sgn*0.15], [-0.05, -0.05, 6.05, 6.05], color=INK, lw=1.6)
+for lab, y in (('$N_x$', 5.5), ('$N_y$', 4.5), ('$N_{xy}$', 3.5), ('$M_x$', 2.5), ('$M_y$', 1.5), ('$M_{xy}$', 0.5)):
+    axm.text(-0.45, y, lab, ha='right', va='center', fontsize=14, color='#555', zorder=6, bbox=dict(fc='white', ec='none', pad=1.5))
+for lab, x in ((r'$\varepsilon^0_x$', 0.5), (r'$\varepsilon^0_y$', 1.5), (r'$\gamma^0_{xy}$', 2.5), (r'$\kappa_x$', 3.5), (r'$\kappa_y$', 4.5), (r'$\kappa_{xy}$', 5.5)):
+    axm.text(x, 6.35, lab, ha='center', va='bottom', fontsize=14, color='#555', zorder=6, bbox=dict(fc='white', ec='none', pad=1.5))
+def sketch(rect, item):
+    name, blk, md, kind, lab, (i, j) = item
+    ax = fig.add_axes(rect)
+    plate(ax, [0, 0], md, 0.28, lab, kind, thick=0.10, colors={0: BLK[blk]}, triad=False, tsize=15, memb=0.22)
+    axm.add_patch(Ellipse(cell(i, j), 0.95, 0.72, fill=False, ec=EDGEC[blk], lw=1.6, zorder=4))
+    return ax
+W_, H_ = 0.19, 0.19
+xs_ = [0.005 + k*0.2 for k in range(5)]
+for k, it in enumerate(top):
+    ax = sketch([xs_[k], 0.76, W_, H_*1.15], it)
+    con = ConnectionPatch(xyA=(0.5, 0.0), coordsA=ax.transAxes, xyB=(cell(*it[5])[0], cell(*it[5])[1] + 0.36), coordsB=axm.transData,
+                          color=EDGEC[it[1]], lw=0.9, arrowstyle='-|>', mutation_scale=9, zorder=2); con.set_clip_on(False); axm.add_artist(con)
+for k, it in enumerate(bot):
+    ax = sketch([xs_[k], 0.0, W_, H_*1.15], it)
+    con = ConnectionPatch(xyA=(0.5, 1.0), coordsA=ax.transAxes, xyB=(cell(*it[5])[0], cell(*it[5])[1] - 0.36), coordsB=axm.transData,
+                          color=EDGEC[it[1]], lw=0.9, arrowstyle='-|>', mutation_scale=9, zorder=2); con.set_clip_on(False); axm.add_artist(con)
+fig.savefig(f'{OUT}/fig_ABDmap.png', dpi=220); plt.close(fig); crop(f'{OUT}/fig_ABDmap.png')
