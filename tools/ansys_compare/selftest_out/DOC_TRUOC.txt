@@ -1,0 +1,13 @@
+So sanh WingStruct voi ANSYS MAPDL 2023 R1
+=========================================
+
+1. Chep ca thu muc nay vao may co ANSYS (vi du E:\App composite\sosanhWingStruct_ANSYS).
+2. Bam dup run_all.bat. ANSYS chay nen (khong mo giao dien) lan luot 5 mo hinh:
+     uav       canh UAV mau, vo SHELL181 xep lop: khoi luong, 30 dao dong, tai bay, Tsai-Hill
+     sec_root  doan canh thang voi mat cat goc  (y = 0)    : EA, EI, GJ, tam cat, tam khoi luong
+     sec_mid   doan canh thang voi mat cat giua (y = 0.75 m)
+     sec_tip   doan canh thang voi mat cat dau  (y = 1.5 m)
+     fin       canh ten lua mau, tam sandwich: 10 dao dong, tai ap suat
+   Moi mo hinh mat khoang 1-10 phut. Neu khong tim thay MAPDL.exe, sua dong "set MAPDL=" trong run_all.bat.
+3. Chay xong, gui lai TAT CA cac file *.txt va *.out trong thu muc (khong can file .inp, .db, .rst).
+   Neu co loi, file .out (hoac .err) cua mo hinh do cho biet dong lenh bi loi.

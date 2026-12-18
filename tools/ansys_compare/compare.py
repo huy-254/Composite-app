@@ -53,19 +53,19 @@ NUM = r"[-+]?\d*\.?\d+(?:[EeDd][-+]?\d+)?"
 
 
 def mass_summary(path):
-    """Total mass, centre of mass and moments of inertia about it from the PRECISE MASS SUMMARY (IRLF,-1)."""
+    """Total mass, centre of mass and inertia about it from the PRECISE MASS SUMMARY (IRLF,-1), MAPDL 2023 R1 layout:
+    "TOTAL MASS = m", "CENTER OF MASS (X,Y,Z)= x y z", "TOTAL INERTIA ABOUT CENTER OF MASS" + 3x3 matrix."""
     text = Path(path).read_text(errors="replace")
-    k = text.find("PRECISE MASS SUMMARY")
+    k = text.find("TOTAL MASS =")
     if k < 0:
         return None
-    block = text[k:k + 4000]
+    block = text[k:k + 2000]
     out = {"mass": float(re.search(r"TOTAL MASS\s*=\s*(" + NUM + ")", block).group(1))}
-    for ax in ("X", "Y", "Z"):
-        line = re.search(ax + r"C\s*=.*", block).group(0)
-        nums = [float(v.replace("D", "E")) for v in re.findall(NUM, line.split("=", 1)[1])]
-        # XC = .. IXX(origin) = .. IXX(centre of mass) = ..
-        out[ax.lower() + "c"] = nums[0]
-        out["I" + ax * 2] = nums[-1]
+    xyz = re.search(r"CENTER OF MASS \(X,Y,Z\)=(.*)", block).group(1)
+    out["xc"], out["yc"], out["zc"] = [float(v) for v in re.findall(NUM, xyz)][:3]
+    rows = block[block.index("TOTAL INERTIA ABOUT CENTER OF MASS"):].splitlines()[1:4]
+    I = [[float(v) for v in re.findall(NUM, r)][:3] for r in rows]
+    out["IXX"], out["IYY"], out["IZZ"] = I[0][0], I[1][1], I[2][2]
     return out
 
 
@@ -136,21 +136,29 @@ def uav_modal(meta, res, p):
     for th in ("eb", "timo"):
         sw = [m for m in p.modal[th] if m["symmetry"] == "sym"][:N_BEAM_MODES]
         ybeam = np.linspace(0, p.wing().span, len(sw[0]["half"]) // 5)
-        pairs = []
+        macs = np.zeros((len(sw), len(fem_shapes)))
+        keys = sorted(fem_shapes)
         for i, m in enumerate(sw):
             wb, pb, ub = beam_shape(m, ybeam)
             vb = np.concatenate([np.interp(ys_fem, ybeam, wb), bref * np.interp(ys_fem, ybeam, pb),
                                  np.interp(ys_fem, ybeam, ub)])
-            best = None
-            for k, (w, phi, u) in fem_shapes.items():
-                vf = np.concatenate([w, bref * phi, u])
-                v = mac(vb, vf)
-                if best is None or v > best[1]:
-                    best = (k, v)
-            k = best[0]
+            for j, k in enumerate(keys):
+                w, phi, u = fem_shapes[k]
+                macs[i, j] = mac(vb, np.concatenate([w, bref * phi, u]))
+        # one-to-one pairing: the largest MAC first, each FEM mode used once
+        match, used = {}, set()
+        for flat in np.argsort(-macs, axis=None):
+            i, j = divmod(int(flat), macs.shape[1])
+            if i not in match and j not in used:
+                match[i] = j
+                used.add(j)
+        pairs = []
+        for i, m in enumerate(sw):
+            k = keys[match[i]]
             ff = freq[k - 1][1]
             pairs.append({"beam": i + 1, "kind": m["kind"], "f_beam": m["f"], "fem_mode": k, "f_fem": float(ff),
-                          "err_pct": 100 * (m["f"] - ff) / ff, "mac": best[1]})
+                          "err_pct": 100 * (m["f"] - ff) / ff, "mac": float(macs[i, match[i]])})
+        out.setdefault("mac_matrix", {})[th] = macs[:, :12].tolist()
         out["pairs"][th] = pairs
     out["shapes"] = {k: [list(map(float, v)) for v in s] for k, s in fem_shapes.items()}
     out["y"] = list(map(float, ys_fem))
@@ -287,8 +295,11 @@ def fin_compare(meta, res):
         ws = np.array([v[0] for v in mode["shape"]])
         best = max(((k, mac(ws, np.array([fem[k][n] for n in sw_nodes]))) for k in fem), key=lambda t: t[1])
         ff = float(freq[best[0] - 1][1])
+        wf = np.array([fem[best[0]][n] for n in sw_nodes])
+        wf = wf / np.max(np.abs(wf)) * (1.0 if np.dot(wf, ws) >= 0 else -1.0)
         pairs.append({"plate": i + 1, "kind": mode["kind"], "f_plate": mode["f"], "fem_mode": best[0], "f_fem": ff,
-                      "err_pct": 100 * (mode["f"] - ff) / ff, "mac": best[1]})
+                      "err_pct": 100 * (mode["f"] - ff) / ff, "mac": best[1],
+                      "shape_plate": (ws / np.max(np.abs(ws))).tolist(), "shape_fem": wf.tolist()})
     st = read_table(res / "fin_static.txt")
     wz = {int(r[0]): r[3] for r in st}
     w_fem = np.array([wz[n] for n in sw_nodes])
@@ -386,6 +397,26 @@ def figures(out_dir, R, p):
         ax.grid(alpha=0.3)
         fig.tight_layout()
         fig.savefig(out_dir / "fin_static.png", dpi=200)
+        plt.close(fig)
+        # fin mode shapes: ANSYS (top) and plate model (bottom), first four modes
+        fm = R["fin"]["modes"][:4]
+        xy = np.array(R["fin"]["w_nodes"]["xy"]) * 1e3
+        fig, ax = plt.subplots(2, len(fm), figsize=(7.2, 3.6))
+        lev = np.linspace(-1, 1, 21)
+        for j, pr in enumerate(fm):
+            for i, (key, lab) in enumerate((("shape_fem", "ANSYS"), ("shape_plate", "WingStruct"))):
+                a = ax[i, j]
+                a.tricontourf(xy[:, 0], xy[:, 1], pr[key], levels=lev, cmap="RdBu_r")
+                a.tricontour(xy[:, 0], xy[:, 1], pr[key], levels=[0], colors="k", linewidths=0.6)
+                a.set_aspect("equal")
+                a.set_xticks([]); a.set_yticks([])
+                if j == 0:
+                    a.set_ylabel(lab)
+                if i == 0:
+                    a.set_title(f"Mode {pr['plate']}: {pr['f_fem']:.0f} / {pr['f_plate']:.0f} Hz\nMAC {pr['mac']:.3f}",
+                                fontsize=8)
+        fig.tight_layout()
+        fig.savefig(out_dir / "fin_modes.png", dpi=200)
         plt.close(fig)
 
 

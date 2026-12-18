@@ -1,0 +1,56 @@
+Extract of the MAPDL 2023 R1 output (mass summary only)
+  |   -0.39898E-02    0.0000       0.28566    
+         0.0000        0.0000        1.4694     |     1.1030      -0.28566        0.0000    
+     ------------------------------------------ | ------------------------------------------
+                                                |         Rotational mass (inertia)
+                                                |     1.1036      -0.21444      -0.79204E-03
+                                                |   -0.21444       0.60574E-01  -0.29958E-02
+                                                |   -0.79204E-03  -0.29958E-02    1.1640    
+
+   TOTAL MASS =  1.4694    
+     The mass principal axes coincide with the global Cartesian axes
+
+   CENTER OF MASS (X,Y,Z)=   0.19440       0.75065       0.27152E-02
+
+   TOTAL INERTIA ABOUT CENTER OF MASS
+        0.27565      -0.17068E-04  -0.16418E-04
+       -0.17068E-04   0.50313E-02  -0.88136E-06
+       -0.16418E-04  -0.88136E-06   0.28053    
+     The inertia principal axes coincide with the global Cartesian axes
+
+
+  *** MASS SUMMARY BY ELEMENT TYPE ***
+
+  TYPE      MASS
+     1   1.46942    
+     3  0.100000E-08
+
+ Range of element maximum matrix coefficients in global coordinates
+ Maximum = 160539200 at element 7082.                                    
+ Minimum = 6048321.83 at element 12498.                                  
+
+   *** ELEMENT MATRIX FORMULATION TIMES
+     TYPE    NUMBER   ENAME      TOTAL CP  AVE CP
+
+        1     12576  SHELL181     11.688   0.000929
+        3         1  MASS21        0.000   0.000000
+ Time at end of element matrix formulation CP = 8.796875.                
+
+ DISTRIBUTED SPARSE MATRIX DIRECT SOLVER.
+  Number of equations =       72096,    Maximum wavefront =     90
+
+  Process memory allocated for solver              =   135.848 MB
+  Process memory required for in-core solution     =   130.320 MB
+  Process memory required for out-of-core solution =    56.880 MB
+
+  Total memory allocated for solver                =   268.361 MB
+  Total memory required for in-core solution       =   257.410 MB
+  Total memory required for out-of-core solution   =   113.029 MB
+
+ *** NOTE ***                            CP =       9.016   TIME= 13:20:20
+ The Distributed Sparse Matrix Solver is currently running in the        
+ in-core memory mode.  This memory mode uses the most amount of memory   
+ in order to avoid using the hard drive as much as possible, which most  
+ often results in the fastest solution time.  This mode is recommended   
+ if enough physical memory is present to accommodate all of the solver   
+ data.                                 

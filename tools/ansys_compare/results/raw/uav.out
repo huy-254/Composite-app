@@ -1,0 +1,58 @@
+Extract of the MAPDL 2023 R1 output (mass summary only)
+  |   -0.68132E-02    0.0000       0.34011    
+         0.0000        0.0000        1.8968     |     1.3154      -0.34011        0.0000    
+     ------------------------------------------ | ------------------------------------------
+                                                |         Rotational mass (inertia)
+                                                |     1.2630      -0.24240      -0.12529E-02
+                                                |   -0.24240       0.72719E-01  -0.43426E-02
+                                                |   -0.12529E-02  -0.43426E-02    1.3353    
+
+   TOTAL MASS =  1.8968    
+     The mass principal axes coincide with the global Cartesian axes
+
+   CENTER OF MASS (X,Y,Z)=   0.17930       0.69345       0.35919E-02
+
+   TOTAL INERTIA ABOUT CENTER OF MASS
+        0.35079      -0.65486E-02  -0.31321E-04
+       -0.65486E-02   0.11713E-01   0.38197E-03
+       -0.31321E-04   0.38197E-03   0.36212    
+
+   PRINCIPAL INERTIAS =   0.35092       0.11586E-01   0.36212    
+   ORIENTATION VECTORS OF THE INERTIA PRINCIPAL AXES IN GLOBAL CARTESIAN
+     ( 1.000,-0.019, 0.003) ( 0.019, 1.000,-0.001) (-0.003, 0.001, 1.000) 
+
+
+  *** MASS SUMMARY BY ELEMENT TYPE ***
+
+  TYPE      MASS
+     1   1.89684    
+
+ Range of element maximum matrix coefficients in global coordinates
+ Maximum = 160344523 at element 11402.                                   
+ Minimum = 5869592.52 at element 12061.                                  
+
+   *** ELEMENT MATRIX FORMULATION TIMES
+     TYPE    NUMBER   ENAME      TOTAL CP  AVE CP
+
+        1     12708  SHELL181     10.672   0.000840
+ Time at end of element matrix formulation CP = 7.875.                   
+
+  BLOCK LANCZOS CALCULATION OF UP TO    30 EIGENVECTORS.
+  NUMBER OF EQUATIONS              =        73488
+  MAXIMUM WAVEFRONT                =           72
+  MAXIMUM MODES STORED             =           30
+  MINIMUM EIGENVALUE               =  0.00000E+00
+  MAXIMUM EIGENVALUE               =  0.10000E+31
+
+
+  Process memory allocated for solver              =   145.583 MB
+  Process memory required for in-core solution     =   138.766 MB
+  Process memory required for out-of-core solution =    57.690 MB
+
+  Total memory allocated for solver                =   286.434 MB
+  Total memory required for in-core solution       =   273.021 MB
+  Total memory required for out-of-core solution   =   115.049 MB
+
+ *** NOTE ***                            CP =       8.953   TIME= 13:15:52
+ The Distributed Sparse Matrix Solver used by the Block Lanczos          
+ eigensolver is currently running in the in-core memory mode.  Thi

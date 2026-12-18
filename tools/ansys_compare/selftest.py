@@ -22,14 +22,15 @@ from cwl import model, plate  # noqa: E402
 MASS_OUT = """
    *** PRECISE MASS SUMMARY ***
 
-   TOTAL RIGID BODY MASS MATRIX ABOUT ORIGIN
    TOTAL MASS =  {m:.6E}
+     The mass principal axes coincide with the global Cartesian axes
 
-                           MOM. OF INERTIA         MOM. OF INERTIA
-  CENTER OF MASS            ABOUT ORIGIN        ABOUT CENTER OF MASS
-  XC = {xc:12.5E}         IXX =   1.000E+00         IXX =   1.000E+00
-  YC = {yc:12.5E}         IYY = {iyy0:12.5E}         IYY = {iyy:12.5E}
-  ZC = {zc:12.5E}         IZZ =   1.000E+00         IZZ =   1.000E+00
+   CENTER OF MASS (X,Y,Z)=   {xc:.5E}  {yc:.5E}  {zc:.5E}
+
+   TOTAL INERTIA ABOUT CENTER OF MASS
+        1.0000       0.0000       0.0000
+        0.0000       {iyy:.5E}       0.0000
+        0.0000       0.0000       1.0000
 """
 
 
