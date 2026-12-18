@@ -59,6 +59,12 @@ matplotlib, tiếng Anh), lõi tính toán Fortran. Chi tiết yêu cầu: `docs
   AS4/3501-6 (Al-Hadidi 2026, Soden 2004) và Helali 2016. Script: tools/report_figures/ (build_lamicalc_report.py
   dựng từ bản docx ở commit c2cdb36, clt_figures*.py, ch5_figures.py vẽ hình).
 
+- 18/12/2026 kiểm chứng WingStruct bằng ANSYS MAPDL 2023 R1 (chương 5 báo cáo): `tools/ansys_compare/` — gen.py sinh
+  uav.inp (vỏ SHELL181 xếp lớp, bụng dầm nối cứng bằng CE, sườn giữa 2 dầm; 30 mode, tải bay, Tsai-Hill từng lớp),
+  sec_root/mid/tip.inp (đoạn thẳng 1.5 m, 5 tải đơn vị → EA, EI, EI_z, GJ, tâm cắt, trục trung hoà, khối lượng),
+  fin.inp (lưới 3× Medium), run_all.bat; compare.py đọc *.txt/*.out → bảng, hình, MAC; selftest.py kiểm tra đường
+  đọc bằng kết quả giả (lấy từ chính lời giải dầm/tấm). Phiên Claude không chạy được ANSYS: người dùng chạy .bat rồi gửi file.
+
 ## Quyết định đã chốt (chi tiết: docs/PRD.md mục 9)
 - Kết cấu cánh cố định theo `cross_section_analysis_CW.m` / `main_CW.m` (3 vùng, chỉ xem).
 - Giao diện 2 cột cố định: cây mô hình có icon + vùng nội dung; khung Explanation không ghi trích dẫn nguồn.
